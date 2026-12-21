@@ -22,12 +22,14 @@ test('Built worker includes every local module import and starts without missing
   assert.equal(session.registrationEnabled,false);
 });
 
-test('Packaged browser scripts and styles exactly match the tested source files', async () => {
-  const files=['index.html','assets/js/site.js','assets/js/volunteers.js','assets/js/team-auth.js',
-    'assets/css/styles.css','assets/css/modern.css','assets/css/volunteers.css'];
+test('Packaged styles exactly match the tested source files', async () => {
+  const files=['assets/css/styles.css','assets/css/modern.css','assets/css/volunteers.css'];
   for (const file of files) {
     assert.deepEqual(await readFile(path.join('dist/client',file)),await readFile(file),file);
   }
+  const html = await readFile('dist/client/index.html','utf8');
+  assert.match(html, /id="root"/);
+  assert.match(html, /type="module"[^>]+src="\/assets\/index-[^"]+\.js"/);
   assert((await stat('dist/server/ICAL-LICENSE.txt')).size>0);
 });
 

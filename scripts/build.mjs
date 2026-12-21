@@ -1,5 +1,7 @@
 import { readFile, writeFile, mkdir, cp, rm, readdir, stat } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
+import { readSourceText } from './source-files.mjs';
 
 const CONFIG_NAMES = [
   'home-hero', 'hero-images', 'pastor-thought', 'site-settings',
@@ -36,15 +38,10 @@ async function collectAssets(directory) {
   return result;
 }
 
+// Media named in the React source, index.html or CSS is protected from deletion.
 function collectReferences(source, html, css) {
-  // Seed profiles are replaced by saved configuration at runtime.
-  const withoutSeeds = source
-    .replace(/let branchCards = \[[\s\S]*?\n\];/, '')
-    .replace(/let branchConfig = .*;\r?\n/, '')
-    .replace(/let pastors = \[[\s\S]*?\n\];/, '')
-    .replace(/let pastorConfig = .*;\r?\n/, '');
   const references = new Set(
-    `${withoutSeeds} ${html} ${css}`.match(/\.\/assets\/(?:images|videos)\/[^"'`<>\s)]+/g) || [],
+    `${source} ${html} ${css}`.match(/\.\/assets\/(?:images|videos)\/[^"'`<>\s)]+/g) || [],
   );
   // Kept for the saved public pastor profile even when absent from the seed list.
   references.add('./assets/images/team/sam-john-hero.png');
@@ -57,7 +54,7 @@ const [configEntries, imageAssets, videoAssets, backupNames, source, html, css, 
   collectAssets('assets/images'),
   collectAssets('assets/videos'),
   readdir('assets/data/backups'),
-  readText('assets/js/site.js'),
+  readSourceText(),
   readText('index.html'),
   readText('assets/css/styles.css'),
   readText('worker/index.js'),
@@ -78,9 +75,11 @@ const declarations = Object.entries(bundle).map(([name, value]) => `const ${name
 
 await rm('dist', { recursive: true, force: true });
 await Promise.all(['dist/server', 'dist/client', 'dist/.openai'].map(directory => mkdir(directory, { recursive: true })));
+const viteBuild = spawnSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build'], { stdio: 'inherit' });
+if (viteBuild.error) throw viteBuild.error;
+if (viteBuild.status !== 0) process.exit(viteBuild.status || 1);
 await Promise.all([
   cp('assets', 'dist/client/assets', { recursive: true }),
-  cp('index.html', 'dist/client/index.html'),
   writeFile('dist/server/index.js', worker.replace(BUNDLE_MARKER, declarations)),
   ...SERVER_FILES.map(file => cp(`worker/${file}`, `dist/server/${file}`)),
 ]);

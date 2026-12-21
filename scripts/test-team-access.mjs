@@ -1,23 +1,33 @@
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { runInNewContext } from 'node:vm';
+import { closeModules, h, loadModule, renderPlanner } from './react-test-utils.mjs';
+import { listSourceFiles } from './source-files.mjs';
+import { landing, signOut } from '../src/lib/teamAuth.js';
+import { timeValue } from '../src/lib/planner/format.js';
+import { createPlannerModel, landingView, memberChoices, resolveView } from '../src/lib/planner/model.js';
 
-const ui = readFileSync(new URL('../assets/js/volunteers.js', import.meta.url), 'utf8');
-const authSource = readFileSync(new URL('../assets/js/team-auth.js', import.meta.url), 'utf8');
-const render = ui.slice(ui.indexOf('  function render()'), ui.indexOf('  function weekControls()'));
+after(closeModules);
 
-test('Meeting tiles start collapsed while critical cover and personal responsibilities remain visible', () => {
-  const source=ui.slice(ui.indexOf('  function meetingTile('),ui.indexOf('  function meetingCard('));
-  for(const tab of ['my-week','pastoral','choir','meetings']){
-    const context={tab,esc:value=>String(value),name:()=> 'Example Pastor',branchStyle:()=>'',date:value=>value,shortDate:value=>value,
-      meetingTitle:value=>value,plannerBadge:()=>({label:'Pastor needed',className:'vs-red'}),
-      readiness:()=>({pastorId:''}),needsReview:()=>false,choirTeamBadge:()=>({label:'2 choir/media places to arrange',className:''})};
-    const html=runInNewContext(source+';meetingTile({kind:"ministry",name:"Sunday Service",branch:"Main Church",team:"English",time:"09:30",date:"2030-01-06"},"<button>Edit meeting details</button>","Sound operator",true)',context);
-    const [summary,body]=html.split('<div class="wp-card-body">');
+const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+
+test('Meeting tiles start collapsed while critical cover and personal responsibilities remain visible', async () => {
+  const { MeetingTile } = await loadModule('/src/components/volunteers/MeetingTile.jsx');
+  const session = {
+    id: 'sunday', kind: 'ministry', name: 'Sunday Service', branch: 'Main Church', team: 'English', time: '09:30', date: '2030-01-06',
+    readiness: { code: 'pastor-needed', label: 'Pastor needed', pastorId: '' },
+    slots: [{ id: 'sound', role: 'Sound operator', main: '', backup: '' }, { id: 'camera', role: 'Camera operator', main: '', backup: '' }],
+  };
+  for (const tab of ['my-week', 'pastoral', 'choir', 'meetings']) {
+    const model = createPlannerModel({ state: { actor: { id: 'x', admin: true }, members: [], sessions: [session] }, tab });
+    const html = await renderPlanner(
+      h(MeetingTile, { session, duty: 'Sound operator', personal: true }, h('button', null, 'Edit meeting details')),
+      { model },
+    );
+    const [summary, body] = html.split('<div class="wp-card-body">');
     assert(html.startsWith('<details '));
-    assert(!html.slice(0,html.indexOf('>')).includes(' open'));
-    assert(summary.includes('Pastor needed'));
+    assert(!html.slice(0, html.indexOf('>')).includes(' open'));
+    assert(summary.includes(tab === 'choir' ? 'Pastor in charge: Not assigned — action needed' : 'Pastor needed'));
     assert(summary.includes('09:30'));
     assert(summary.includes('Sound operator'));
     assert(summary.includes('My duty:'));
@@ -25,32 +35,30 @@ test('Meeting tiles start collapsed while critical cover and personal responsibi
     assert(!summary.includes('Not arranged — action needed'));
     assert(!summary.includes('Edit meeting details'));
     assert(body.includes('Edit meeting details'));
-    if(tab==='choir')assert(summary.includes('2 choir/media places to arrange'));
+    if (tab === 'choir') assert(summary.includes('2 choir/media places to arrange'));
   }
 });
 
-test('Meeting time controls retain every minute and submit 24-hour time without a native clock popup', () => {
-  const source=ui.slice(ui.indexOf('  const options ='), ui.indexOf('  async function api('));
-  let allowed=true;
-  const controls=runInNewContext(source+';({timeField,timeValue,editMeetingButton})',{
-    esc:value=>String(value??''), btn:label=>label, canMeetings:()=>allowed,
-    state:{meetings:[{id:'regular'}]},
-  });
-  const html=controls.timeField('19:37');
+test('Meeting time controls retain every minute and submit 24-hour time without a native clock popup', async () => {
+  const { TimeField } = await loadModule('/src/components/volunteers/controls.jsx');
+  const html = await renderPlanner(h(TimeField, { value: '19:37' }));
   assert(!html.includes('type="time"'));
-  assert.equal((html.match(/<option /g)||[]).length,84);
+  assert.equal((html.match(/<option /g) || []).length, 84);
   assert(html.includes('value="19" selected'));
   assert(html.includes('value="37" selected'));
-  for(const [hour,minute]of [['00','00'],['19','37'],['23','59']]){
-    assert.equal(controls.timeValue(new Map([['time-hour',hour],['time-minute',minute]])),hour+':'+minute);
+  for (const [hour, minute] of [['00', '00'], ['19', '37'], ['23', '59']]) {
+    assert.equal(timeValue(new Map([['time-hour', hour], ['time-minute', minute]])), hour + ':' + minute);
   }
-  assert.equal(controls.editMeetingButton({meetingId:'regular'}),'Edit meeting details');
-  assert.equal(controls.editMeetingButton({meetingId:'missing'}),'');
-  allowed=false;
-  assert.equal(controls.editMeetingButton({meetingId:'regular'}),'');
+  const state = actor => ({ actor, members: [], sessions: [], meetings: [{ id: 'regular' }, { id: 'ended', archived: true }] });
+  const model = createPlannerModel({ state: state({ manage: ['ministry'] }) });
+  assert.equal(model.editableMeeting({ meetingId: 'regular' }), true);
+  assert.equal(model.editableMeeting({ meetingId: 'missing' }), false);
+  assert.equal(model.editableMeeting({ meetingId: 'ended' }), false);
+  assert.equal(createPlannerModel({ state: state({ manage: ['service'] }) }).editableMeeting({ meetingId: 'regular' }), false);
 });
 
-test('Role menus expose only the permitted planner lanes and always offer sign-out', () => {
+test('Role menus expose only the permitted planner lanes and always offer sign-out', async () => {
+  const { default: PlannerHeader } = await loadModule('/src/components/volunteers/PlannerHeader.jsx');
   for (const actor of [
     { name: 'Volunteer', manage: [] },
     { name: 'Pastoral scheduler', manage: ['ministry'] },
@@ -58,136 +66,112 @@ test('Role menus expose only the permitted planner lanes and always offer sign-o
     { name: 'Both schedulers', manage: ['ministry', 'service'] },
     { name: 'Administrator', admin: true },
   ]) {
-    const root = { isConnected: true, querySelector: () => ({ innerHTML: '' }) };
-    const context = {
-      root, state: { actor, notifications: [] }, tab: 'my-week', kind: 'service', weekStart: '2030-01-01',
-      isCoordinator: () => actor.admin || actor.manage?.length,
-      manager: () => actor.admin || actor.manage?.includes('service'),
-      esc: value => value,
-      btn: (label, action, extra = '') => `<button data-vs="${action}" ${extra}>${label}</button>`,
-      weekly: () => '',
-    };
-    context.window = {};
-    runInNewContext(authSource + render + '\nrender();', context);
-    const html = root.innerHTML;
+    const model = createPlannerModel({ state: { actor, notifications: [], members: [], sessions: [] }, weekStart: '2030-01-01' });
+    const html = await renderPlanner(h(PlannerHeader, { usersPage: false }), { model });
     assert(html.includes('Sign out'));
     assert(html.includes('Sign in as another account'));
     assert.equal(html.includes('data-tab="pastoral"'), !!(actor.admin || actor.manage?.includes('ministry')));
     assert.equal(html.includes('data-tab="choir"'), !!(actor.admin || actor.manage?.includes('service')));
-    assert.equal(html.includes('Members & skills'), !!actor.admin);
+    assert.equal(html.includes('Members &amp; skills'), !!actor.admin);
     assert(!html.includes('Create account'));
-    const home = context.window.LPCTeamAuth.landing(actor);
+    const home = landing(actor);
     assert(html.includes(`href="${home.href}"`));
     assert(html.indexOf(home.label) < html.indexOf('<header'));
     assert(html.includes('href="#/home"'));
   }
 });
 
-test('Account switching clears both sessions and reloads the sign-in screen', async () => {
-  const start = ui.indexOf('      if (a === "logout") {');
-  const end = ui.indexOf('      if (a === "forgot-password")', start);
+function fakeBrowser(respond) {
   const calls = [];
   const location = { hash: '#/volunteers', reload: () => calls.push('reload') };
-  const context = {
-    a: 'logout', clashDraft: {}, quickAddDraft: {}, viewedMemberId: 'old', selected: 'old', tab: 'pastoral', weekStart: 'old', state: {},
-    fetch: async path => { calls.push(path); return { ok: true, json: async () => ({actor:null}) }; }, window: { location },
-  };
-  const auth = readFileSync(new URL('../assets/js/team-auth.js', import.meta.url), 'utf8');
-  runInNewContext(auth, context);
-  await runInNewContext('(async () => {' + ui.slice(start, end) + '})()', context);
+  globalThis.window = { location };
+  globalThis.fetch = async (path, options) => { calls.push(path); return respond(path, options); };
+  return { calls, location };
+}
+
+test('Account switching clears both sessions and reloads the sign-in screen', async () => {
+  const { calls, location } = fakeBrowser(async () => ({ ok: true, json: async () => ({ actor: null }) }));
+  location.hash = '#/lpcadmin';
+  await signOut();
   assert.deepEqual(calls, ['/api/volunteers/logout', '/api/admin/logout', '/api/volunteers/session', 'reload']);
   assert.equal(location.hash, '#/volunteers');
 });
 
 test('Failed logout or a retained session never switches to another account', async () => {
-  const auth = readFileSync(new URL('../assets/js/team-auth.js', import.meta.url), 'utf8');
-  for (const failedPath of ['/api/volunteers/logout','/api/admin/logout','/api/volunteers/session','retained-session']) {
-    let reloaded = false;
-    const context = {
-      window: {location:{hash:'#/lpcadmin',reload:()=>{reloaded=true;}}},
-      fetch: async path => ({ok:path!==failedPath,json:async()=>({actor:failedPath==='retained-session'?{admin:true}:null})}),
-    };
-    runInNewContext(auth, context);
-    await assert.rejects(context.window.LPCTeamAuth.signOut());
-    assert.equal(reloaded,false);
-    assert.equal(context.window.location.hash,'#/lpcadmin');
+  for (const failedPath of ['/api/volunteers/logout', '/api/admin/logout', '/api/volunteers/session', 'retained-session']) {
+    const { calls, location } = fakeBrowser(async path => ({
+      ok: path !== failedPath,
+      json: async () => ({ actor: failedPath === 'retained-session' ? { admin: true } : null }),
+    }));
+    location.hash = '#/lpcadmin';
+    await assert.rejects(signOut());
+    assert(!calls.includes('reload'));
+    assert.equal(location.hash, '#/lpcadmin');
   }
-  const html = readFileSync(new URL('../index.html', import.meta.url),'utf8');
-  assert(html.indexOf('assets/js/team-auth.js') < html.indexOf('assets/js/volunteers.js'));
+  // The planner and the admin sign-out share one module; no legacy globals remain.
+  assert(!read('src/main.jsx').includes('assets/js/'));
+  assert(read('src/context/SiteDataProvider.jsx').includes('logoutAdmin: signOut'));
+  for (const path of await listSourceFiles()) assert(!readFileSync(path, 'utf8').match(/window\.LPC(TeamAuth|Volunteers)\b/), path);
 });
 
-test('Main admin opens a dedicated, administrator-only user management route', () => {
-  const site = readFileSync(new URL('../assets/js/site.js', import.meta.url), 'utf8');
-  assert(site.indexOf('href="#/lpcadmin/users"') < site.indexOf('href="#/lpcadmin/volunteers"'));
-  const routeStart = site.indexOf('function getDynamicRouteRenderer(route)');
-  const routeEnd = site.indexOf('\nfunction ', routeStart + 1);
-  const routeSource = site.slice(routeStart, routeEnd);
-  for (const authenticated of [false, true]) {
-    const html = runInNewContext(routeSource + '\ngetDynamicRouteRenderer("/lpcadmin/users")();', {
-      adminSession: { authenticated }, renderAdminLogin: () => 'Admin sign-in required',
-    });
-    assert.equal(html.includes('data-users-page="true"'), authenticated);
-    if (!authenticated) assert.equal(html, 'Admin sign-in required');
-  }
-  const root = { isConnected: true, dataset: { usersPage: 'true' }, querySelector: () => ({ innerHTML: '' }) };
-  const context = {
-    root, state: { actor: { name: 'Administrator', admin: true }, notifications: [] },
-    tab: 'my-week', kind: 'service', weekStart: '2030-01-01', isCoordinator: () => true, manager: () => true,
-    esc: value => value, btn: (label, action) => `<button data-vs="${action}">${label}</button>`, members: () => 'Account manager',
-  };
-  context.window = {};
-  runInNewContext(authSource + render + '\nrender();', context);
-  assert.equal(context.tab, 'members');
-  assert(root.innerHTML.includes('<h1>Users & access</h1>'));
-  assert(root.innerHTML.includes('Main admin menu'));
-  assert(root.className.includes('wp-users-page'));
-  assert(!root.innerHTML.includes('Coordinator settings'));
+test('Main admin opens a dedicated, administrator-only user management route', async () => {
+  const dashboard = read('src/pages/admin/AdminDashboardPage.jsx');
+  assert(dashboard.indexOf('"/lpcadmin/users"') < dashboard.indexOf('"/lpcadmin/volunteers"'));
+  // The users route sits inside the admin-only guard and opens the planner's users page.
+  const routes = read('src/routes.jsx');
+  const guarded = routes.slice(routes.indexOf('<Route element={<RequireAdmin />}>'));
+  const guardEnd = guarded.indexOf('\n        </Route>');
+  assert(guardEnd > 0);
+  assert(guarded.slice(0, guardEnd).includes('<Route path="lpcadmin/users" element={<VolunteersPage usersPage />} />'));
+  assert(read('src/components/admin/RequireAdmin.jsx').includes('isAdmin ? <Outlet /> : <AdminLoginPage />'));
+
+  const actor = { name: 'Administrator', admin: true };
+  assert.equal(resolveView({ tab: 'my-week', kind: 'service', actor, usersPage: true }).tab, 'members');
+  assert.equal(resolveView({ tab: 'members', kind: 'service', actor: { manage: ['service'] }, usersPage: true }).tab, 'my-week');
+  const { default: PlannerHeader } = await loadModule('/src/components/volunteers/PlannerHeader.jsx');
+  const model = createPlannerModel({ state: { actor, notifications: [], members: [], sessions: [] }, tab: 'members' });
+  const html = await renderPlanner(h(PlannerHeader, { usersPage: true }), { model });
+  assert(html.includes('<h1>Users &amp; access</h1>'));
+  assert(html.includes('Main admin menu'));
+  assert(!html.includes('Coordinator settings'));
+  assert(read('src/components/volunteers/VolunteerPlanner.jsx').includes('planner && usersPage && actor?.admin ? " wp-users-page"'));
 });
 
 test('Return destinations match each role and links work even when the URL already matches', async () => {
-  const cases=[
-    [null,'#/home','my-week'],
-    [{admin:true},'#/lpcadmin','my-week'],
-    [{manage:['ministry']},'#/volunteers?view=pastoral','pastoral'],
-    [{manage:['service']},'#/volunteers?view=choir','choir'],
-    [{manage:['ministry','service']},'#/volunteers?view=pastoral','pastoral'],
-    [{manage:[]},'#/volunteers?view=my-week','my-week'],
+  const { LandingNavigation } = await loadModule('/src/components/volunteers/PlannerHeader.jsx');
+  const cases = [
+    [null, '#/home', 'my-week'],
+    [{ admin: true }, '#/lpcadmin', 'my-week'],
+    [{ manage: ['ministry'] }, '#/volunteers?view=pastoral', 'pastoral'],
+    [{ manage: ['service'] }, '#/volunteers?view=choir', 'choir'],
+    [{ manage: ['ministry', 'service'] }, '#/volunteers?view=pastoral', 'pastoral'],
+    [{ manage: [] }, '#/volunteers?view=my-week', 'my-week'],
   ];
-  for(const [actor,href,view]of cases){
-    const context={window:{},state:{actor},a:'landing',selected:'old',viewedMemberId:'other',tab:'history',kind:'service',e:{preventDefault(){}},close(){},render(){},root:{querySelector:()=>null}};
-    runInNewContext(authSource,context);
-    assert.equal(context.window.LPCTeamAuth.landing(actor).href,href);
-    assert.equal(context.window.LPCTeamAuth.landing(actor).view,view);
-    if(!actor || actor.admin)continue;
-    const start=ui.indexOf('      if (a === "landing")');
-    const end=ui.indexOf('      if (a === "open-clash")',start);
-    await runInNewContext('(async()=>{'+ui.slice(start,end)+'})()',context);
-    assert.equal(context.tab,view);
-    assert.equal(context.viewedMemberId,null);
-    assert.equal(context.selected,'');
+  for (const [actor, href, view] of cases) {
+    assert.equal(landing(actor).href, href);
+    assert.equal(landing(actor).view, view);
+    const html = await renderPlanner(h(LandingNavigation, { actor, onLanding: () => {} }));
+    assert(html.includes(`href="${href}"`));
+    if (!actor || actor.admin) continue;
+    // Inside the planner the link switches view in place and clears any viewed person.
+    assert.deepEqual(landingView(actor), { tab: view, kind: view === 'pastoral' ? 'ministry' : 'service', viewedMemberId: null });
   }
 });
 
 test('User management starts with a picker and opens only the selected profile', async () => {
-  const source = ui.slice(ui.indexOf('  function memberChoices('), ui.indexOf('  function pendingAccounts()'));
   const members = [
-    {id:'z', name:'Zoe Example', username:'zoe', active:true},
-    {id:'a', name:'Alex Example', username:'alex', active:false},
+    { id: 'z', name: 'Zoe Example', username: 'zoe', active: true, teams: [], branches: [], skills: [] },
+    { id: 'a', name: 'Alex Example', username: 'alex', active: false, teams: [], branches: [], skills: [] },
   ];
-  const context = {state:{members,pendingAccounts:[]},accountEmailEnabled:true,field:(label,html)=>label+html,
-    btn:(label,action)=>`<button data-vs="${action}">${label}</button>`,
-    options:values=>values.map(([id,label])=>`<option value="${id}">${label}</option>`).join(''),pendingAccounts:()=>''};
-  const result = runInNewContext(source+';({members,memberChoices})',context);
-  const html = result.members();
+  const { default: MembersView } = await loadModule('/src/components/volunteers/MembersView.jsx');
+  const model = createPlannerModel({ state: { actor: { admin: true }, members, sessions: [], pendingAccounts: [] }, tab: 'members' });
+  const html = await renderPlanner(h(MembersView, { emailEnabled: true }), { model });
   assert(html.includes('Select existing user')); assert(html.includes('Add new user'));
   assert(!html.includes('<table')); assert(!html.includes('name="skills"')); assert(!html.includes('name="manage"'));
-  assert.deepEqual(Array.from(result.memberChoices('ALEX'),choice=>choice[0]),['a']);
-  assert.equal(result.memberChoices('nobody').length,0);
-  assert.deepEqual(Array.from(result.memberChoices(),choice=>choice[0]),['a','z']);
-  const root = {};
-  const opened=[];
-  const handler = ui.slice(ui.indexOf('    root.onchange = async (e) => {'),ui.indexOf('    root.oninput = (e) => {'));
-  runInNewContext(handler,{root,memberDialog:id=>opened.push(id)});
-  await root.onchange({target:{matches:selector=>selector==='[data-user-select]',value:'a'}});
-  assert.deepEqual(opened,['a']);
+  assert(html.includes('data-user-select'));
+  assert.deepEqual(memberChoices(members, 'ALEX').map(choice => choice[0]), ['a']);
+  assert.equal(memberChoices(members, 'nobody').length, 0);
+  assert.deepEqual(memberChoices(members).map(choice => choice[0]), ['a', 'z']);
+  // Choosing a person opens only their profile dialog.
+  assert(read('src/components/volunteers/MembersView.jsx').includes('actions.openDialog("member", { memberId: event.target.value })'));
 });

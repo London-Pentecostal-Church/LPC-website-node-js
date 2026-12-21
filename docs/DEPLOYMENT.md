@@ -2,7 +2,7 @@
 
 ## GitHub
 
-1. Extract the ZIP. Its root must contain `Dockerfile`, `package.json`, `index.html`, `assets` and `preview-server.mjs`.
+1. Extract the ZIP. Its root must contain `Dockerfile`, `package.json`, `package-lock.json`, `index.html`, `src`, `vite.config.js`, `assets` and `preview-server.mjs`.
 2. In GitHub Desktop choose Add Local Repository. Create a repository for this folder if it has no Git history.
 3. Review the files, commit, and Publish Repository. A private repository is suitable because the snapshot includes published feed configuration and content backups.
 4. Do not upload the ZIP as the website source. Upload/commit the extracted folder contents. Do not commit `node_modules`, `.env`, logs or credentials.
@@ -21,7 +21,7 @@ git push -u origin main
 ## Railway
 
 1. Create a service connected to this repository and the chosen branch. Confirm Source uses this website, not the separate WordPress repository.
-2. Let Railway use the supplied Dockerfile. Its command runs `node scripts/start-production.mjs`.
+2. Let Railway use the supplied Dockerfile. It builds the Vite client before removing development dependencies; its command runs `node scripts/start-production.mjs`.
 3. Attach a persistent volume mounted at `/data` before first launch. Set `DATA_DIR=/data` and `HOST=0.0.0.0`. Allow the host to set PORT.
 4. Configure `LPC_ADMIN_USERNAME`, `LPC_ADMIN_PASSWORD`, and `LPC_ADMIN_SESSION_SECRET`. Use a unique strong password and a separate random session secret. Startup refuses to run if these are absent.
 5. Deploy and generate a public domain. Verify all pages, admin login, images, calendar and video previews.

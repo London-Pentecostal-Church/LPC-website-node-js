@@ -13,8 +13,9 @@ async function sources(directory) {
 }
 
 const files = ['preview-server.mjs', ...(await Promise.all(
-  ['assets/js', 'scripts', 'worker'].map(sources),
+  ['assets/js', 'scripts', 'worker', 'src'].map(sources),
 )).flat()];
+files.push('vite.config.js');
 for (const file of files) {
   const result = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
   if (result.error || result.status !== 0) {

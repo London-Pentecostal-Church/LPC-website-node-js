@@ -1,7 +1,11 @@
-import test from "node:test";
+import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import { handleVolunteers, upgradePlanner, meetingReadiness } from "../worker/volunteers.mjs";
 import { readFileSync } from "node:fs";
+import { closeModules, h as el, loadModule, renderPlanner } from "./react-test-utils.mjs";
+import { createPlannerModel } from "../src/lib/planner/model.js";
+import { blockedChoice, canServe, eligibleLead } from "../src/lib/planner/rules.js";
+after(closeModules);
 const demo = JSON.parse(
   readFileSync(new URL("./fixtures/weekly-demo.json", import.meta.url), "utf8"),
 );
@@ -323,26 +327,17 @@ test('One save applies volunteer edits atomically, preserving identities and rej
 });
 
 test("Assignment choices exclude the opposite person in the same role, while allowing other roles", async () => {
-  const { runInNewContext } = await import("node:vm");
-  const ui = readFileSync(new URL("../assets/js/volunteers.js", import.meta.url), "utf8");
-  const source = ui.slice(ui.indexOf("  function sameMeetingOccurrence("), ui.indexOf("  function memberOptions("));
-  const select = value => ({ value, parentElement: { querySelector: () => null }, options: ["", "a", "b", "c"].map(value => ({ value, hasAttribute: () => false })) });
-  const primary = select("a"), reserve = select("b"), other = select("");
-  const row = {}, otherRow = {};
-  primary.closest = reserve.closest = () => row;
-  other.closest = () => otherRow;
-  const refresh = runInNewContext(source + ";refreshAssignmentChoices", { state: { sessions: [] }, selected: "", root: { querySelector: () => null, querySelectorAll: () => [primary, reserve, other] } });
-  refresh();
-  assert.equal(reserve.options[1].hidden, true);
-  assert.equal(primary.options[2].disabled, true);
-  assert.equal(primary.options[1].disabled, false);
-  assert.equal(other.options[3].disabled, false);
-  assert.equal(other.options[1].disabled, false, "A primary in another role remains selectable");
-  assert.equal(other.options[2].disabled, false, "A reserve in another role remains selectable");
-  primary.value = "";
-  refresh();
-  assert.equal(reserve.options[1].hidden, false);
-  assert.equal(other.options[1].disabled, false);
+  const rows = [{ id: "row", main: "a", backup: "b" }, { id: "other", main: "", backup: "" }];
+  assert.equal(blockedChoice(rows, "row", "backup", "a"), true, "The main person is hidden from the same role's reserve");
+  assert.equal(blockedChoice(rows, "row", "main", "b"), true, "The reserve is not offered as the same role's main");
+  assert.equal(blockedChoice(rows, "row", "main", "a"), false);
+  assert.equal(blockedChoice(rows, "other", "main", "c"), false);
+  assert.equal(blockedChoice(rows, "other", "main", "a"), false, "A primary in another role remains selectable");
+  assert.equal(blockedChoice(rows, "other", "main", "b"), false, "A reserve in another role remains selectable");
+  assert.equal(blockedChoice(rows, "other", "main", "c", "c"), true, "The standby prayer leader cannot also take a duty");
+  rows[0].main = "";
+  assert.equal(blockedChoice(rows, "row", "backup", "a"), false);
+  assert.equal(blockedChoice(rows, "other", "main", "a"), false);
 });
 
 test("Deleting a whole meeting series is authorised, confirmed and removes both planners atomically", async () => {
@@ -402,10 +397,7 @@ test("Scheduler choices and permissions use Scheduling access, independently of 
   assert.deepEqual(h.get(), seed);
   assert.equal((await h.call({ ...setupInput, leadId: pastoral.id })).status, 200);
   assert.deepEqual(h.get().members.find(m => m.id === pastoral.id).skills, []);
-  const { runInNewContext } = await import("node:vm");
-  const ui = readFileSync(new URL("../assets/js/volunteers.js", import.meta.url), "utf8");
-  const source = ui.slice(ui.indexOf("  function eligibleLead("), ui.indexOf("  function memberOptions("));
-  const eligible = runInNewContext(source + ";eligibleLead");
+  const eligible = eligibleLead;
   assert.equal(eligible(media, "ministry"), false);
   assert.equal(eligible(media, "service"), true);
   assert.equal(eligible(pastoral, "ministry"), true);
@@ -424,10 +416,7 @@ function rulesFixture(kind = "service") {
   return { seed, session };
 }
 test("Duty and scheduler selectors obey all five membership fields independently", async () => {
-  const { runInNewContext } = await import("node:vm");
-  const ui = readFileSync(new URL("../assets/js/volunteers.js", import.meta.url), "utf8");
-  const source = ui.slice(ui.indexOf("  function participates("), ui.indexOf("  function leadOptions("));
-  const functions = runInNewContext(source + ";({ canServe, eligibleLead })");
+  const functions = { canServe, eligibleLead };
   for (const kind of ["ministry", "service"]) {
     for (const [change, patch, dutyAllowed, schedulerAllowed] of [
       ["no admin rights", {}, true, false],
@@ -872,15 +861,9 @@ test("Inline creation records explicitly selected skills and scoped choir schedu
   assert.deepEqual(scoped.get().members[1].teams, separate.members[1].teams);
 });
 test("Other-role dropdowns immediately include a new person with an explicit enable-skill option until qualified", async () => {
-  const { runInNewContext } = await import("node:vm");
-  const ui = readFileSync(new URL("../assets/js/volunteers.js", import.meta.url), "utf8");
-  const source = ui.slice(ui.indexOf("  function memberOptions("), ui.indexOf("  function updates("));
   const member = { id: "anu-example", name: "Anu Example", active: true, skills: ["Camera operator"], teams: ["English"], branches: ["Main Church"], availability: {} };
-  const context = { state: { members: [member] }, esc: value => String(value), name: () => member.name, roleLabel: value => value,
-    participates: (m,s) => m.active && m.teams.includes(s.team) && m.branches.includes(s.branch),
-    canServe: (m,s,role) => m.active && m.skills.includes(role) && m.teams.includes(s.team) && m.branches.includes(s.branch),
-    options: rows => rows.map(([id,label]) => `<option value="${id}">${label}</option>`).join("") };
-  const renderOptions = runInNewContext(source + ";memberOptions", context);
+  const model = createPlannerModel({ state: { actor: admin, members: [member], sessions: [] } });
+  const renderOptions = (...args) => model.memberOptions(...args).map(option => `<option value="${option.value}">${option.label}</option>`).join("");
   const meeting = { id: "meeting", kind: "service", team: "English", branch: "Main Church" };
   assert(renderOptions(meeting, { role: "Camera operator" }, "").includes('value="anu-example"'));
   const screen = renderOptions(meeting, { role: "Screen operator" }, "");
@@ -909,22 +892,16 @@ test("Website administrator explicitly links a serving identity without changing
 });
 
 test("My Week includes all serving identities, languages and branches regardless of planner filters", async () => {
-  const { runInNewContext } = await import("node:vm");
-  const js = readFileSync(new URL("../assets/js/volunteers.js", import.meta.url), "utf8");
-  const identities = js.slice(js.indexOf("  let viewedMemberId ="), js.indexOf("  function render()"));
-  const selection = js.slice(js.indexOf("  function selectedSessions()"), js.indexOf("  function weekly()"));
   const sessions = [
     {id:"english", date:"2035-06-03", time:"09:30", branch:"Main", team:"English", slots:[{main:"francis",backup:"other"}]},
     {id:"malayalam", date:"2035-06-03", time:"11:30", branch:"Other", team:"Malayalam", slots:[{main:"other",backup:"francis"}]},
     {id:"next-week", date:"2035-06-10", time:"11:30", branch:"Other", team:"Malayalam", slots:[{main:"francis"}]}
   ];
-  const context = {state:{actor:admin,personalMemberId:"francis",sessions},weekStart:"2035-05-28",tab:"my-week",branch:"Unrelated",team:"Unrelated",addDays:()=>"2035-06-03"};
-  const f = runInNewContext(identities+selection+";({selectedSessions,ownDuties})",context);
-  assert.deepEqual(Array.from(f.selectedSessions().filter(s=>f.ownDuties(s).length),s=>s.id),["english","malayalam"]);
-  context.state.personalMemberId = null;
-  assert.equal(f.ownDuties(sessions[0]).length,0);
-  context.state.actor = {id:"francis"};
-  assert.equal(f.ownDuties(sessions[1]).length,1);
+  const model = state => createPlannerModel({state,weekStart:"2035-05-28",tab:"my-week",branch:"Unrelated",team:"Unrelated"});
+  const f = model({actor:admin,personalMemberId:"francis",sessions});
+  assert.deepEqual(f.selectedSessions().filter(s=>f.ownDuties(s).length).map(s=>s.id),["english","malayalam"]);
+  assert.equal(model({actor:admin,personalMemberId:null,sessions}).ownDuties(sessions[0]).length,0);
+  assert.equal(model({actor:{id:"francis"},personalMemberId:null,sessions}).ownDuties(sessions[1]).length,1);
 });
 
 test("Admin home identity matches an exact unique login and temporary viewing never changes it", async () => {
@@ -934,28 +911,22 @@ test("Admin home identity matches an exact unique login and temporary viewing ne
   const app = setup(seed);
   const result = await app.read({id:"admin",name:"personal-admin",admin:true});
   assert.equal(result.body.personalMemberId, member.id);
-  const {runInNewContext} = await import("node:vm");
-  const js = readFileSync(new URL("../assets/js/volunteers.js", import.meta.url), "utf8");
-  const code = js.slice(js.indexOf("  let viewedMemberId ="), js.indexOf("  function render()"));
   const state = {actor:admin,personalMemberId:member.id};
-  const f = runInNewContext(code+";({personalId,ownMemberId,view:id=>{viewedMemberId=id}})",{state});
-  f.view("another-volunteer");
-  assert.equal(f.personalId(),"another-volunteer");
-  assert.equal(f.ownMemberId(),member.id);
+  const viewing = createPlannerModel({state,viewedMemberId:"another-volunteer"});
+  assert.equal(viewing.personalId(),"another-volunteer");
+  assert.equal(viewing.ownMemberId(),member.id);
   assert.equal(state.personalMemberId,member.id);
-  f.view(null);
-  assert.equal(f.personalId(),member.id);
+  assert.equal(createPlannerModel({state,viewedMemberId:null}).personalId(),member.id);
 });
 
 test("Personal cards show the assigned pastoral and media team together, including reserves", async () => {
-  const {runInNewContext} = await import("node:vm");
-  const js = readFileSync(new URL("../assets/js/volunteers.js", import.meta.url), "utf8");
-  const code = js.slice(js.indexOf("  function serviceTeamSummary("),js.indexOf("  function weekAgenda("));
+  const { ServiceTeamSummary } = await loadModule("/src/components/volunteers/Coverage.jsx");
   const event = {id:"pastoral",occurrenceId:"one",slots:[{role:"Pastor",main:"pastor",backup:"reserve"}],leadId:"scheduler"};
   const media = {id:"media",occurrenceId:"one",slots:[{role:"Camera",main:"camera"}]};
   const other = {id:"unrelated",occurrenceId:"two",slots:[{role:"Camera",main:"unrelated-person"}]};
-  const f = runInNewContext(code+";serviceTeamSummary",{state:{sessions:[event,media,other]},sameMeetingOccurrence:(a,b)=>a.occurrenceId===b.occurrenceId,esc:String,name:String,roleLabel:String});
-  const html = f(event);
+  const members = ["pastor","reserve","camera","scheduler","unrelated-person"].map(id=>({id,name:id}));
+  const model = createPlannerModel({state:{actor:admin,members,sessions:[event,media,other]}});
+  const html = await renderPlanner(el(ServiceTeamSummary,{session:event}),{model});
   for (const expected of ["pastor","reserve","camera","scheduler"]) assert(html.includes(expected));
   assert(!html.includes("unrelated-person"));
 });
@@ -982,19 +953,17 @@ test("A login mapped to Francis overrides a stale Sam selection and cannot be re
 });
 
 test("My Week combines the same service into one card and highlights every allocated role", async () => {
-  const {runInNewContext} = await import("node:vm");
-  const js = readFileSync(new URL("../assets/js/volunteers.js", import.meta.url), "utf8");
-  const code = js.slice(js.indexOf("  function personalMeetings("),js.indexOf("  function personalProfileControl(")) + js.slice(js.indexOf("  function meetingTile("),js.indexOf("  function meetingCard("));
+  const { PersonalMeetingCard } = await loadModule("/src/components/volunteers/MeetingTile.jsx");
   const sessions = [
     {id:"english-media",occurrenceId:"english",kind:"service",name:"English",branch:"Main",team:"English",date:"2035-06-03",time:"09:30",slots:[{role:"Sound operator",main:"francis"}]},
     {id:"english-pastor",occurrenceId:"english",kind:"ministry",name:"English",branch:"Main",team:"English",date:"2035-06-03",time:"09:30",slots:[{role:"Pastor",main:"francis",backup:"sam"}]},
     {id:"malayalam-media",occurrenceId:"malayalam",kind:"service",name:"Malayalam",branch:"Main",team:"Malayalam",date:"2035-06-03",time:"11:00",slots:[{role:"Sound operator",main:"francis"}]}
   ];
-  const ownDuties = s => s.slots.filter(d => d.main === "francis" || d.backup === "francis");
-  const f = runInNewContext(code+";({personalMeetings,personalMeetingCard})",{state:{actor:admin,sessions},ownDuties,ownDuty:s=>ownDuties(s)[0],tab:"my-week",plannerBadge:()=>({label:"Can go ahead",className:"vs-green"}),personalId:()=>"francis",sameMeetingOccurrence:(a,b)=>a.occurrenceId===b.occurrenceId,readiness:()=>({code:"ready",label:"Can go ahead"}),canEdit:()=>true,branchStyle:()=>"",date:String,shortDate:String,esc:String,meetingTitle:String,roleLabel:String,viewedMemberId:null,coverageSummary:()=>"",serviceTeamSummary:()=>"Full team",availabilityLabel:()=>"",needsReview:()=>false,btn:(label,action,attrs)=>`<button ${attrs} data-action="${action}">${label}</button>`});
-  const cards = f.personalMeetings(sessions);
-  assert.deepEqual(Array.from(cards,s=>s.id),["english-media","malayalam-media"]);
-  const html = f.personalMeetingCard(cards[0]);
+  const members = ["francis","sam"].map(id=>({id,name:id,active:true,skills:[],teams:[],branches:[]}));
+  const model = createPlannerModel({state:{actor:admin,personalMemberId:"francis",members,sessions},tab:"my-week"});
+  const cards = model.personalMeetings(sessions);
+  assert.deepEqual(cards.map(s=>s.id),["english-media","malayalam-media"]);
+  const html = await renderPlanner(el(PersonalMeetingCard,{session:cards[0]}),{model});
   assert(html.includes("Your duties"));
   assert(html.includes("Sound operator"));
   assert(html.includes("Pastor"));
