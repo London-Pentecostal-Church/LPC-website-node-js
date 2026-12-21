@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node preview-server.mjs",
-    "start": "node preview-server.mjs",
+    "dev": "node scripts/dev.mjs",
+    "start": "node scripts/start-local.mjs",
     "build": "node scripts/build.mjs",
     "test:volunteers": "node --test --test-timeout=20000 scripts/test-volunteers.mjs scripts/test-weekly-planner.mjs scripts/test-account-access.mjs scripts/test-team-access.mjs scripts/test-volunteer-store.mjs",
     "dev:test": "node scripts/local-test.mjs",
@@ -13,10 +13,17 @@
     "test": "npm run check && npm run test:volunteers && npm run build && node --test scripts/test-build.mjs scripts/test-contact-mail.mjs && node scripts/test-branch-page.mjs"
   },
   "engines": {
-    "node": ">=20"
+    "node": "^20.19.0 || >=22.12.0"
   },
   "dependencies": {
     "ical.js": "^2.2.1",
-    "nodemailer": "^10.2.1"
+    "nodemailer": "^10.2.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^7.18.8"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.2"
   }
 }

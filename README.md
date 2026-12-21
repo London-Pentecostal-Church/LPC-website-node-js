@@ -8,14 +8,14 @@ Install Node.js 22 LTS, then run in this folder:
 
 ```powershell
 npm ci
-npm start
+npm run dev
 ```
 
-Open `http://localhost:4173/#/home` and `http://localhost:4173/#/lpcadmin`. Local evaluation defaults: `admin` / `lpc2026`. Set `PORT=4180` if needed. Production must use different server credentials.
+Open `http://localhost:5173/#/home` or `http://localhost:5173/#/lpcadmin`. `npm run dev` starts Vite and the local Node API server together. To run the built site through Node instead, use `npm start` and open `http://localhost:4173/#/home`. Local evaluation defaults: `admin` / `lpc2026`. Set `PORT=4180` if needed. Production must use different server credentials.
 
 ## What is included
 
-`assets` contains CSS, JavaScript, images, videos, current JSON settings, uploads and configuration backups. `preview-server.mjs` is the Node server; `worker` holds calendar/email logic and an alternative Worker adapter. `scripts` contains build, verification and production startup scripts. `Dockerfile` supports Railway and other Docker hosts. `ASSET-MANIFEST.json` records sizes and SHA-256 hashes.
+`src` contains the Vite/React website: `pages` (one component per route), `components` (layout, sections, admin and planner pieces), `context`/`hooks` (saved site configuration), `services` (API calls) and `lib` (pure logic). `assets` contains CSS, images, videos, JSON settings, uploads and configuration backups. `preview-server.mjs` is the Node API/static server; `worker` holds calendar/email logic and an alternative Worker adapter. `scripts` contains build, verification and production startup scripts. `Dockerfile` builds the Vite client for Railway and other Docker hosts. `ASSET-MANIFEST.json` records sizes and SHA-256 hashes.
 
 Current saved JSON and uploads take priority. Missing referenced originals/fallbacks were recovered from previous local release copies. URLs remain unchanged. This package is separate from the working local site.
 

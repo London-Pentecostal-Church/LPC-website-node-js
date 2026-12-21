@@ -2496,3 +2496,128 @@ body.is-red-header-sample .menu-toggle {
 .landing-navigation a { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 10px 16px; border: 1px solid #b6cad4; border-radius: 10px; background: #fff; color: #17354c; font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
 .landing-navigation a:focus-visible { outline: 3px solid #087d83; outline-offset: 3px; }
 @media (max-width: 480px) { .landing-navigation a { flex: 1 1 145px; } }
+
+/* Team planner entry in the header (replaces the old test-site notice strip). */
+.header-actions {
+  align-items: center;
+}
+.header-planner {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px 8px 14px;
+  border: 1px solid #cbd3da;
+  border-radius: 999px;
+  color: #102539;
+  font-size: 0.85rem;
+  font-weight: 650;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease;
+}
+.header-planner svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.header-planner:hover {
+  background: #f1f4f7;
+  border-color: #8b9aa7;
+}
+.header-planner:focus-visible {
+  outline: 3px solid #176fc1;
+  outline-offset: 3px;
+}
+.header-planner__tag {
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: #e3f3f3;
+  color: #0d5c5d;
+  font-size: 0.66rem;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.header-planner__tip {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 40;
+  width: max-content;
+  max-width: 240px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #102539;
+  color: #fff;
+  box-shadow: 0 12px 28px #061b3033;
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.45;
+  text-align: left;
+  white-space: normal;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease,
+    visibility 0.15s;
+  pointer-events: none;
+}
+.header-planner:hover .header-planner__tip,
+.header-planner:focus-visible .header-planner__tip {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+/* Dark headers: hero glass header and branch pages. */
+body:has(.hero) .header-planner,
+body.is-branch-page .header-planner {
+  border-color: #ffffff59;
+  color: #fff;
+}
+body:has(.hero) .header-planner:hover,
+body.is-branch-page .header-planner:hover {
+  background: #ffffff1a;
+  border-color: #ffffffb3;
+}
+body:has(.hero) .header-planner__tag,
+body.is-branch-page .header-planner__tag {
+  background: #efc45b;
+  color: #102539;
+}
+body:has(.hero) .header-planner:focus-visible,
+body.is-branch-page .header-planner:focus-visible {
+  outline-color: #efc45b;
+}
+@media (min-width: 1201px) and (max-width: 1350px) {
+  .header-planner > span:not([class]) {
+    display: none;
+  }
+  .header-planner {
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 1200px) {
+  /* In the open mobile menu the tag already marks the test site. */
+  .header-planner__tip {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .header-planner,
+  .header-planner__tip {
+    transition: none;
+  }
+}
+@media (max-width: 900px) {
+  /* The open hero menu stays on the dark glass panel so its white links stay readable. */
+  body:has(.hero) .site-header.is-open .primary-nav {
+    background: transparent;
+  }
+}

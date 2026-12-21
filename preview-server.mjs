@@ -1120,9 +1120,12 @@ async function serveStatic(pathname, response) {
   const candidate=resolve(root,'.'+requested);
   if(candidate===volunteerRoot||candidate.startsWith(volunteerRoot+'/')||requested.split('/').some(p=>p==='.private-volunteers'||p==='volunteer-private')) {sendJson(response,404,{error:'Not found'});return;}
 
-  const filePath = normalize(join(root, requested));
+  const clientRoot = existsSync(join(root, "dist", "client"))
+    ? join(root, "dist", "client")
+    : root;
+  const filePath = normalize(join(clientRoot, requested));
 
-  if (!filePath.startsWith(root) || !existsSync(filePath)) {
+  if (!filePath.startsWith(clientRoot) || !existsSync(filePath)) {
     response.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
     response.end("Not found");
     return;
