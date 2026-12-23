@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   DEFAULT_HOME_HERO,
-  DEFAULT_PASTOR_THOUGHT,
   DEFAULT_SITE_SETTINGS,
   HOME_HERO_STORAGE_KEY,
   SEED_PASTOR_CONFIG,
@@ -16,6 +15,7 @@ import {
   resolveHeroImage,
   resolveHomeHero,
 } from "../lib/heroes.js";
+import { newsletterFromForm, resolveNewsletter } from "../lib/newsletter.js";
 import { pastorsFromConfig } from "../lib/pastors.js";
 import * as api from "../services/api.js";
 import { SiteDataContext } from "./siteDataContext.js";
@@ -35,7 +35,7 @@ async function loadBranchState() {
 }
 
 async function loadSiteData() {
-  const [homeHero, heroImages, pastorThought, siteSettings, adminSession, pastorConfig, branches, pageImages, imageFraming] =
+  const [homeHero, heroImages, newsletter, siteSettings, adminSession, pastorConfig, branches, pageImages, imageFraming] =
     await Promise.all([
       api.fetchConfiguration("home-hero"),
       api.fetchConfiguration("hero-images"),
@@ -51,7 +51,7 @@ async function loadSiteData() {
   return {
     homeHero,
     heroImages: heroImages || {},
-    pastorThought,
+    newsletter,
     siteSettings,
     adminSession,
     pastorConfig: pastorConfig || SEED_PASTOR_CONFIG,
@@ -96,7 +96,7 @@ export default function SiteDataProvider({ children }) {
       heroDefaults,
       pastors: pastorsFromConfig(data.pastorConfig),
       homeHero: resolveHomeHero(data.homeHero),
-      pastorThought: { ...DEFAULT_PASTOR_THOUGHT, ...(data.pastorThought || {}) },
+      newsletter: resolveNewsletter(data.newsletter),
       siteSettings: { ...DEFAULT_SITE_SETTINGS, ...(data.siteSettings || {}) },
       isAdmin: Boolean(data.adminSession?.authenticated),
       getHero: (key, fallbackImage) => resolveHeroImage(key, fallbackImage, heroDefaults, data.heroImages),
@@ -141,18 +141,8 @@ export default function SiteDataProvider({ children }) {
       async savePastors(people) {
         update({ pastorConfig: await api.savePastors(people) });
       },
-      async savePastorThought(values) {
-        const field = (name) => text(values[name]) || DEFAULT_PASTOR_THOUGHT[name];
-        const pastorThought = await api.savePastorThought({
-          kicker: field("kicker"),
-          title: field("title"),
-          body: field("body"),
-          author: field("author"),
-          date: text(values.date),
-          ctaText: field("ctaText"),
-          ctaHref: field("ctaHref"),
-        });
-        update({ pastorThought });
+      async saveNewsletter(values) {
+        update({ newsletter: await api.saveNewsletter(newsletterFromForm(values)) });
       },
       async saveSiteSettings(values) {
         const siteSettings = await api.saveSiteSettings({

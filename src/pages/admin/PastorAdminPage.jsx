@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { useSiteData } from "../../hooks/useSiteData.js";
+import { useUnsavedGuard } from "../../hooks/useUnsavedGuard.js";
+import { matchesQuery, pastorProfileGaps } from "../../lib/admin.js";
 import { pastorInitials } from "../../lib/pastors.js";
 import AssetPickerInput from "../../components/admin/AssetPickerInput.jsx";
 
@@ -18,6 +20,14 @@ export default function PastorAdminPage() {
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const [query, setQuery] = useState("");
+  const [incompleteOnly, setIncompleteOnly] = useState(false);
+  useUnsavedGuard(dirty);
+  const gaps = Object.fromEntries(Object.entries(profiles).map(([id, person]) => [id, pastorProfileGaps(person)]));
+  // A profile being edited stays in the list even once it is complete.
+  const visible = Object.entries(profiles).filter(
+    ([id, person]) => !person.name || (matchesQuery(query, person.name, person.role) && (!incompleteOnly || gaps[id].length || expanded.has(id))),
+  );
 
   function updateProfile(id, field, value) {
     setProfiles((current) => ({
@@ -79,11 +89,10 @@ export default function PastorAdminPage() {
   return (
     <section className="section pastor-admin-page">
       <div className="container">
-        <Link className="admin-back-link" to="/lpcadmin">← Back to admin</Link>
         <div className="admin-panel__header">
           <div>
-            <h1 className="section-title">Associate Pastors</h1>
-            <p>Choose a pastor to edit their profile. Save all changes when ready.</p>
+            <h1 className="section-title">Pastor profiles</h1>
+            <p>Choose a pastor to change their photo, role or introduction, then save.</p>
           </div>
           <Link className="btn btn--outline" to="/pastors">View website profiles</Link>
         </div>
@@ -92,16 +101,32 @@ export default function PastorAdminPage() {
           id="pastors-form"
           onInvalidCapture={(event) => {
             const card = event.target.closest("[data-pastor-id]");
-            if (card) toggleExpanded(card.dataset.pastorId, true);
+            if (!card) return;
+            setQuery("");
+            setIncompleteOnly(false);
+            toggleExpanded(card.dataset.pastorId, true);
           }}
           onSubmit={save}
         >
           <div className="pastor-admin-toolbar">
-            <span>{Object.keys(profiles).length} pastor profiles</span>
+            <span>
+              {Object.keys(profiles).length} profiles · {Object.values(gaps).filter((list) => list.length).length} to complete
+            </span>
             <button className="btn btn--outline" onClick={addProfile} type="button">
               + Add pastor
             </button>
           </div>
+          <div className="pastor-completion-filters">
+            <label>
+              Find a profile
+              <input onChange={(event) => setQuery(event.target.value)} placeholder="Search name or role" type="search" value={query} />
+            </label>
+            <label>
+              <input checked={incompleteOnly} onChange={(event) => setIncompleteOnly(event.target.checked)} type="checkbox" /> Only
+              profiles to complete
+            </label>
+          </div>
+          {!visible.length && <p>No matching profiles. Clear the search or completion filter.</p>}
           <div id="pastor-editor-list">
             {Object.entries(profiles).map(([id, profile], index) => {
               const initials = pastorInitials(profile.name);
@@ -111,6 +136,7 @@ export default function PastorAdminPage() {
                 <details
                   className="pastor-admin-card"
                   data-pastor-id={id}
+                  hidden={!visible.some(([key]) => key === id)}
                   key={id}
                   onToggle={(event) =>
                     toggleExpanded(id, event.currentTarget.open)
@@ -132,6 +158,9 @@ export default function PastorAdminPage() {
                       </strong>
                       <small data-pastor-role>
                         {profile.role || "Associate Pastor"}
+                      </small>
+                      <small data-complete={!gaps[id].length} data-pastor-completion="">
+                        {gaps[id].length ? `Add: ${gaps[id].join(" · ")}` : "Profile complete"}
                       </small>
                     </span>
                     <span className="pastor-admin-edit-label">Edit details</span>
@@ -160,8 +189,8 @@ export default function PastorAdminPage() {
                         />
                       </label>
                     </div>
-                    <label className="pastor-admin-photo-control">
-                      Profile photo
+                    <div aria-label="Profile photo" className="pastor-admin-photo-control admin-choice-group" role="group">
+                      <strong>Profile photo</strong>
                       <AssetPickerInput
                         buttonLabel="Change photo"
                         inputType="hidden"
@@ -169,7 +198,7 @@ export default function PastorAdminPage() {
                         onChange={(value) => updateProfile(id, "image", value)}
                         value={profile.image || ""}
                       />
-                    </label>
+                    </div>
                     <label>
                       Introduction
                       <textarea

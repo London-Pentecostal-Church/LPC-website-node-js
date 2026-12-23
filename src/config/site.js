@@ -43,14 +43,16 @@ export const DEFAULT_SITE_SETTINGS = {
   topbarSlogan: "Celebrating 25 Years of God's Faithfulness",
 };
 
-export const DEFAULT_PASTOR_THOUGHT = {
-  kicker: "Pastor's Thought",
-  title: "A word of encouragement for this week.",
-  author: "LPC Pastoral Team",
+export const DEFAULT_NEWSLETTER = {
+  kicker: "Newsletter",
+  title: "News & updates from LPC",
+  author: "",
   date: "",
-  body: "Use this space to share a short pastoral reflection, Scripture encouragement, or thought connected to the messages and worship life of the church.",
-  ctaText: "Watch Sermons",
-  ctaHref: "#/watch",
+  body: "",
+  image: "",
+  imageAlt: "",
+  ctaText: "",
+  ctaHref: "",
 };
 
 /** Default hero frame for a page or branch image. */
@@ -68,6 +70,9 @@ export function heroDefault(desktopImage) {
   };
 }
 
+/** Stands for the live portraits of everyone on the saved pastors list. */
+export const PASTORS_BANNER = "./assets/images/pastors/pastors-banner.jpg";
+
 /** Editable page heroes, in the order the admin dashboard lists them. */
 export const PAGE_HERO_DEFAULTS = {
   "plan-your-visit": heroDefault("./assets/images/derived/visit-family.jpg"),
@@ -75,7 +80,7 @@ export const PAGE_HERO_DEFAULTS = {
   youth: heroDefault("./assets/images/youth/youth-banner.svg"),
   branches: heroDefault("./assets/images/derived/branches-hero.jpg"),
   about: heroDefault("./assets/images/derived/branches-hero.jpg"),
-  pastors: heroDefault("./assets/images/pastors/pastors-banner.jpg"),
+  pastors: heroDefault(PASTORS_BANNER),
   watch: heroDefault("./assets/images/derived/watch-camera.jpg"),
   contact: heroDefault("./assets/images/derived/contact-reach-out.jpg"),
 };

@@ -67,7 +67,7 @@ local duties separate from the critical pastor-in-charge status.
   `scripts/react-test-utils.mjs` (Vite SSR), so they need no browser.
 - Keep media paths in `src` relative (`./assets/...`): `scripts/build.mjs`
   scans `src` to protect referenced media from deletion.
-- To make a page-body image editable from "Images within pages", render it with
+- To make a page-body image editable from "Photos within pages", render it with
   `components/common/PageImage.jsx` and list it in `PAGE_IMAGES`.
 - Preserve the existing API contracts, hash routes, CSS, content and persisted
   data. Do not merge the website-admin and volunteer authentication systems.

@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { usePlanner } from "../../../hooks/usePlanner.js";
-import { WEEKDAYS, isUpcoming, longDate, roleLabel, timeValue } from "../../../lib/planner/format.js";
+import { WEEKDAYS, addDays, isIsoDate, isUpcoming, longDate, roleLabel, timeValue, today } from "../../../lib/planner/format.js";
 import { NON_CHOIR_ROLES, PASTOR_ROLE, eligibleLead } from "../../../lib/planner/rules.js";
 import { Field, Options, TimeField } from "../controls.jsx";
-import PlannerDialog from "./PlannerDialog.jsx";
+import PlannerDialog, { EditorSections } from "./PlannerDialog.jsx";
 
 function LeadSelect({ name, context, value, onChange, defaultValue }) {
   const { model } = usePlanner();
@@ -23,7 +23,132 @@ function LeadSelect({ name, context, value, onChange, defaultValue }) {
 
 const NEW_MEETING = { name: "", branch: "Main Church", team: "Malayalam", day: 0, time: "09:30", duration: 120 };
 
-/** Adds a weekly church meeting, or edits a series (all upcoming dates). */
+/** The weekday, or the dates a one-off or daily series will create. */
+export function MeetingDatePreview({ pattern, start, days, day }) {
+  if (pattern === "weekly")
+    return (
+      <div className="wp-date-week">
+        {WEEKDAYS.map((label, index) => (
+          <span className={index === Number(day) ? "is-selected" : ""} key={label}>
+            {label.slice(0, 3)}
+          </span>
+        ))}
+      </div>
+    );
+  if (!isIsoDate(start) || !Number.isInteger(days) || days < 1 || days > 90) return null;
+  // Long series show the first and last seven days.
+  const indexes = Array.from({ length: days }, (_, i) => i).filter((i) => days <= 14 || i < 7 || i >= days - 7);
+  return (
+    <div className="wp-date-chips">
+      {indexes.map((index, i) => (
+        <Fragment key={index}>
+          {i === 7 && days > 14 && <span className="wp-date-gap">+{days - 14} days</span>}
+          <span>
+            <small>Day {index + 1}</small>
+            {longDate(addDays(start, index))}
+          </span>
+        </Fragment>
+      ))}
+    </div>
+  );
+}
+
+function datesNote(pattern, start, days) {
+  if (pattern === "weekly") return "Repeats every week on the selected day.";
+  if (!isIsoDate(start) || !Number.isInteger(days) || days < 1 || days > 90)
+    return "Choose a date and a series length from 1 to 90 days.";
+  if (pattern === "once") return `One meeting on ${longDate(start)}.`;
+  return `${days} daily meetings: ${longDate(start)} to ${longDate(addDays(start, days - 1))}, inclusive. Ends automatically.`;
+}
+
+/** When a meeting happens. The pattern and its dates are fixed after creation. */
+function MeetingPatternFields({ meeting: m, fixed, dates, setDates }) {
+  const { pattern, day, start, length, custom } = dates;
+  const days = seriesDays(dates);
+  const change = (key) => (event) => setDates({ ...dates, [key]: event.target.value });
+  return (
+    <>
+      <Field label="Meeting pattern">
+        <select data-meeting-recurrence disabled={fixed} name="recurrence" onChange={change("pattern")} value={pattern}>
+          <Options
+            values={[
+              ["weekly", "Weekly meeting"],
+              ["once", "One-off meeting"],
+              ["daily", "Daily series · fasting prayer"],
+            ]}
+          />
+        </select>
+      </Field>
+      <div className="vs-form-grid">
+        <div hidden={pattern !== "weekly"}>
+          <Field label="Day">
+            <select name="day" onChange={change("day")} value={day}>
+              <Options values={WEEKDAYS.map((d, i) => [String(i), d])} />
+            </select>
+          </Field>
+        </div>
+        <div hidden={pattern === "weekly"}>
+          <Field label="Meeting date / start date">
+            <input disabled={fixed || pattern === "weekly"} name="startDate" onChange={change("start")} required type="date" value={start} />
+          </Field>
+        </div>
+        <div hidden={pattern !== "daily"}>
+          <Field label="Number of consecutive days">
+            <select disabled={fixed || pattern !== "daily"} name="seriesLength" onChange={change("length")} value={length}>
+              <Options
+                values={[
+                  ["3", "3 days"],
+                  ["7", "7 days"],
+                  ["21", "21 days"],
+                  ["custom", "Custom length"],
+                ]}
+              />
+            </select>
+          </Field>
+          <div hidden={length !== "custom"}>
+            <Field label="Custom number of days">
+              <input
+                disabled={fixed || pattern !== "daily" || length !== "custom"}
+                max="90"
+                min="1"
+                name="dayCount"
+                onChange={change("custom")}
+                required
+                type="number"
+                value={custom}
+              />
+            </Field>
+          </div>
+        </div>
+        <TimeField value={m.time} />
+        <Field label="Duration · minutes">
+          <input defaultValue={m.duration} max="720" min="15" name="duration" required type="number" />
+        </Field>
+      </div>
+      <p className="vs-help" data-meeting-dates role="status">
+        {datesNote(pattern, start, days)}
+      </p>
+      <div aria-label="Meeting date preview" data-meeting-date-preview>
+        <MeetingDatePreview day={day} days={days} pattern={pattern} start={start} />
+      </div>
+    </>
+  );
+}
+
+const seriesDays = ({ pattern, length, custom }) => (pattern === "once" ? 1 : Number(length === "custom" ? custom : length));
+
+function initialDates(m) {
+  const days = m.startDate && m.endDate ? Math.round((Date.parse(m.endDate) - Date.parse(m.startDate)) / 86400000) + 1 : 7;
+  return {
+    pattern: m.recurrence || "weekly",
+    day: String(m.day),
+    start: m.startDate || today(),
+    length: [3, 7, 21].includes(days) ? String(days) : "custom",
+    custom: String(days),
+  };
+}
+
+/** Adds a weekly, one-off or daily church meeting, or edits a series (all upcoming dates). */
 export function ChurchMeetingDialog({ meetingId }) {
   const { model, actions } = usePlanner();
   const meetings = model.state.meetings || [];
@@ -31,6 +156,7 @@ export function ChurchMeetingDialog({ meetingId }) {
   const m = meetings.find((x) => x.id === meetingId) || NEW_MEETING;
   const [place, setPlace] = useState({ branch: m.branch, team: m.team });
   const [leads, setLeads] = useState({ pastorLeadId: "", choirLeadId: "" });
+  const [dates, setDates] = useState(() => initialDates(m));
 
   useEffect(() => {
     if (!unavailable) return;
@@ -61,7 +187,9 @@ export function ChurchMeetingDialog({ meetingId }) {
             name: f.get("name"),
             branch: f.get("branch"),
             team: f.get("team"),
-            day: Number(f.get("day")),
+            day: Number(dates.day),
+            recurrence: dates.pattern,
+            ...(dates.pattern !== "weekly" ? { startDate: dates.start, endDate: addDays(dates.start, seriesDays(dates) - 1) } : {}),
             time: timeValue(f),
             duration: Number(f.get("duration")),
             pastorLeadId: f.get("pastorLeadId"),
@@ -72,6 +200,10 @@ export function ChurchMeetingDialog({ meetingId }) {
       submitLabel="Save meeting"
       title={meetingId ? "Edit meeting details" : "Add a church meeting"}
     >
+      <EditorSections
+        label="Meeting editor sections"
+        sections={[
+          ["details", "Meeting details", <Fragment key="details">
       <Field label="Meeting name">
         <input defaultValue={m.name} name="name" placeholder="e.g. Sunday Malayalam Service" required type="text" />
       </Field>
@@ -88,17 +220,9 @@ export function ChurchMeetingDialog({ meetingId }) {
           ))}
         </datalist>
       </Field>
-      <div className="vs-form-grid">
-        <Field label="Day">
-          <select defaultValue={String(m.day)} name="day">
-            <Options values={WEEKDAYS.map((d, i) => [String(i), d])} />
-          </select>
-        </Field>
-        <TimeField value={m.time} />
-        <Field label="Duration · minutes">
-          <input defaultValue={m.duration} max="720" min="15" name="duration" required type="number" />
-        </Field>
-      </div>
+          </Fragment>],
+          ["when", "Dates & time", <MeetingPatternFields dates={dates} fixed={!!meetingId} key="when" meeting={m} setDates={setDates} />],
+          ["responsibility", "Responsibility", <Fragment key="responsibility">
       {!meetingId && (
         <>
           <Field label="Pastoral scheduler">
@@ -120,9 +244,13 @@ export function ChurchMeetingDialog({ meetingId }) {
         </>
       )}
       <p className="vs-callout">
-        Enter the meeting once. It appears in both planners. Saving updates all upcoming dates in both planners, including already-created
-        dates. Past records stay unchanged. Changed assignments return to draft for review; cancellations remain cancelled.
+        {meetingId
+          ? "Saving updates upcoming details in both planners. Past records stay unchanged; changed assignments return to draft and cancellations remain cancelled. Meeting type and one-off/daily date ranges are fixed after creation. Move or cancel an individual date from its card."
+          : "Enter the meeting once. It appears in both planners. One-off and daily meetings are created immediately for the selected dates; daily series end automatically."}
       </p>
+          </Fragment>],
+        ]}
+      />
     </PlannerDialog>
   );
 }
@@ -187,7 +315,7 @@ export function DeleteSeriesDialog({ meetingId }) {
         {meeting.branch} · {meeting.team}
       </p>
       <p>
-        This ends the weekly pattern and removes <strong>{dates.length} upcoming dates</strong> from both planners. Past meetings and
+        This ends the meeting pattern and removes <strong>{dates.length} upcoming dates</strong> from both planners. Past meetings and
         assignments are preserved.
       </p>
       {dates.length > 0 && (

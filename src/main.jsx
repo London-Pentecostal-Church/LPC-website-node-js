@@ -9,6 +9,8 @@ import "../assets/css/watch.css";
 import "../assets/css/contact.css";
 import "../assets/css/visit.css";
 import "../assets/css/branches.css";
+import "../assets/css/experience.css";
+import "../assets/css/glitter.css";
 import "../assets/css/volunteers.css";
 
 import { StrictMode } from "react";

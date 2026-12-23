@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CalendarAgendaDialog, CalendarEventDialog } from "../calendar/CalendarDialogs.jsx";
 import { useSiteData } from "../../hooks/useSiteData.js";
 import { groupCalendarEvents } from "../../lib/calendar.js";
 import { fetchCalendarEvents } from "../../services/api.js";
@@ -57,17 +58,26 @@ function useAutoScroll(sectionRef, trackRef, enabled, paused) {
   }, [sectionRef, trackRef, enabled, paused]);
 }
 
-function CalendarTile({ tile }) {
+function CalendarTile({ tile, onOpen }) {
   return (
     <article className="calendar-tile" style={{ "--calendar-color": tile.color, "--calendar-text": tile.foreground }}>
       <time dateTime={tile.start}>{tile.date}</time>
       {tile.branchLabel && <p className="calendar-tile__branch">{tile.branchLabel}</p>}
       <div className="calendar-tile__services">
         {tile.services.map((service) => (
-          <div className="calendar-tile__service" key={service.key}>
+          <button
+            aria-label={`View ${service.title}`}
+            className="calendar-tile__service calendar-event-open"
+            key={service.key}
+            onClick={() => onOpen(service.event)}
+            type="button"
+          >
             <h3>{service.title}</h3>
             <p>{service.time}</p>
-          </div>
+            <span aria-hidden="true" className="calendar-event-indicator">
+              ↗
+            </span>
+          </button>
         ))}
       </div>
       {tile.location && <p className="calendar-tile__location">{tile.location}</p>}
@@ -82,6 +92,8 @@ export default function CalendarSection() {
   const trackRef = useRef(null);
   const [state, setState] = useState({ status: "loading", events: [] });
   const [scroll, setScroll] = useState({ atStart: true, atEnd: true });
+  const [openEvent, setOpenEvent] = useState(null);
+  const [agendaOpen, setAgendaOpen] = useState(false);
   const [paused, setPaused] = useState(() => reducedMotion().matches);
 
   useEffect(() => {
@@ -139,6 +151,18 @@ export default function CalendarSection() {
           <div className="calendar-controls">
             {hasTiles && (
               <button
+                className="calendar-agenda-open"
+                onClick={() => {
+                  setPaused(true);
+                  setAgendaOpen(true);
+                }}
+                type="button"
+              >
+                Browse events
+              </button>
+            )}
+            {hasTiles && (
+              <button
                 aria-label={paused ? "Start automatic calendar scrolling" : "Pause automatic calendar scrolling"}
                 aria-pressed={paused}
                 className="calendar-pause"
@@ -169,10 +193,21 @@ export default function CalendarSection() {
               {message}
             </p>
           ) : (
-            tiles.map((tile) => <CalendarTile key={tile.key} tile={tile} />)
+            tiles.map((tile) => <CalendarTile
+                key={tile.key}
+                onOpen={(event) => {
+                  setPaused(true);
+                  setOpenEvent(event);
+                }}
+                tile={tile}
+              />)
           )}
         </div>
       </div>
+      {agendaOpen && (
+        <CalendarAgendaDialog events={state.events} onClose={() => setAgendaOpen(false)} onOpenEvent={setOpenEvent} />
+      )}
+      {openEvent && <CalendarEventDialog event={openEvent} onClose={() => setOpenEvent(null)} />}
     </section>
   );
 }

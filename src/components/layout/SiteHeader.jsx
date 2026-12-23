@@ -1,24 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router";
 import { DEFAULT_THEME, DEFAULT_WORDMARK, NAVIGATION } from "../../config/site.js";
-import Icon from "../common/Icon.jsx";
-
-/**
- * Team planner entry. The "Test" tag and its tooltip mark this as a private
- * test site with demo volunteers; screen readers get the same note.
- */
-function PlannerLink() {
-  return (
-    <Link aria-describedby="planner-note" aria-label="Team planner (test site)" className="header-planner" to="/volunteers">
-      <Icon name="calendar" />
-      <span>Team planner</span>
-      <span className="header-planner__tag">Test</span>
-      <span className="header-planner__tip" id="planner-note" role="tooltip">
-        Private test site · Demo volunteers and example service times only
-      </span>
-    </Link>
-  );
-}
+import SiteSearch from "./SiteSearch.jsx";
 
 /** Main navigation. On a branch page the brand shows that branch's logo and name. */
 export default function SiteHeader({ branch }) {
@@ -64,10 +47,10 @@ export default function SiteHeader({ branch }) {
               {label}
             </NavLink>
           ))}
+          <SiteSearch onOpen={() => setMenuOpen(false)} />
         </nav>
 
         <div className="header-actions">
-          <PlannerLink />
           <Link className="btn btn--gold" to="/plan-your-visit">
             Plan Your Visit
           </Link>

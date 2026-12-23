@@ -9,62 +9,54 @@ export default function HeroFrameFields({ heroKey, values, onChange }) {
   const set = (field) => (value) => onChange(field, value);
   return (
     <>
-      <label>
-        Hero video URL
-        <AssetPickerInput
-          name="video"
-          onChange={set("video")}
-          placeholder={`./assets/videos/${heroKey}-hero.mp4`}
-          type="video"
-          value={values.video}
-        />
-        <span>Optional. Use a local site path or direct online .mp4/.webm URL.</span>
-      </label>
-      <label>
-        Desktop image URL
+      <div aria-label="Photo" className="admin-choice-group" role="group">
+        <strong>Photo</strong>
         <AssetPickerInput name="desktopImage" onChange={set("desktopImage")} value={values.desktopImage} />
-        <span>Used as the image hero, or as the video poster/fallback when a video URL is set.</span>
-      </label>
-      <label>
-        Mobile image URL
-        <AssetPickerInput
-          name="mobileImage"
-          onChange={set("mobileImage")}
-          placeholder="Leave blank to reuse desktop image"
-          value={values.mobileImage}
-        />
-        <span>Used only when no video URL is set.</span>
-      </label>
-      <div className="admin-hero-card__grid">
-        <label>
-          Desktop focus
-          <FocusSelector name="desktopFocal" onChange={set("desktopFocal")} value={values.desktopFocal} />
-        </label>
-        <label>
-          Mobile focus
-          <FocusSelector name="mobileFocal" onChange={set("mobileFocal")} value={values.mobileFocal} />
-        </label>
+        <span>Shown on computers, and on phones unless you choose one below.</span>
       </div>
-      <div className="admin-hero-card__grid">
-        <label>
-          Desktop size
-          <ScaleSelector name="desktopScale" onChange={set("desktopScale")} value={values.desktopScale} />
-        </label>
-        <label>
-          Mobile size
-          <ScaleSelector name="mobileScale" onChange={set("mobileScale")} value={values.mobileScale} />
-        </label>
+      <div aria-label="Different photo for phones" className="admin-choice-group" role="group">
+        <strong>Different photo for phones</strong>
+        <AssetPickerInput name="mobileImage" onChange={set("mobileImage")} value={values.mobileImage} />
+        <span>Optional. A tall photo works best.</span>
       </div>
-      <div className="admin-hero-card__grid">
-        <label>
-          Desktop frame fit
-          <FitSelector name="desktopFit" onChange={set("desktopFit")} value={values.desktopFit} />
-        </label>
-        <label>
-          Mobile frame fit
-          <FitSelector name="mobileFit" onChange={set("mobileFit")} value={values.mobileFit} />
-        </label>
+      <div aria-label="Video" className="admin-choice-group" role="group">
+        <strong>Video</strong>
+        <AssetPickerInput name="video" onChange={set("video")} placeholder={`./assets/videos/${heroKey}-hero.mp4`} type="video" value={values.video} />
+        <span>Optional. Plays instead of the photo; the photo shows while it loads.</span>
       </div>
+      <details className="banner-crop">
+        <summary>Adjust how it is cropped</summary>
+        <div className="admin-hero-card__grid">
+          <label>
+            Computer: part to keep in view
+            <FocusSelector name="desktopFocal" onChange={set("desktopFocal")} value={values.desktopFocal} />
+          </label>
+          <label>
+            Phone: part to keep in view
+            <FocusSelector name="mobileFocal" onChange={set("mobileFocal")} value={values.mobileFocal} />
+          </label>
+        </div>
+        <div className="admin-hero-card__grid">
+          <label>
+            Computer: zoom
+            <ScaleSelector name="desktopScale" onChange={set("desktopScale")} value={values.desktopScale} />
+          </label>
+          <label>
+            Phone: zoom
+            <ScaleSelector name="mobileScale" onChange={set("mobileScale")} value={values.mobileScale} />
+          </label>
+        </div>
+        <div className="admin-hero-card__grid">
+          <label>
+            Computer: fit
+            <FitSelector name="desktopFit" onChange={set("desktopFit")} value={values.desktopFit} />
+          </label>
+          <label>
+            Phone: fit
+            <FitSelector name="mobileFit" onChange={set("mobileFit")} value={values.mobileFit} />
+          </label>
+        </div>
+      </details>
     </>
   );
 }

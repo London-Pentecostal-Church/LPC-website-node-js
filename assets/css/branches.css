@@ -201,3 +201,18 @@
     transform: none;
   }
 }
+
+/* Branch page: when and where, readable at a glance. */
+.branch-times ul { list-style: none; margin: 0; padding: 0; }
+.branch-times li { display: grid; gap: 2px; padding: 12px 0; border-top: 1px solid #0b2a3c1f; line-height: 1.5; }
+.branch-times li:first-child { border-top: 0; padding-top: 0; }
+.branch-times li span { color: #4a6072; }
+.branch-times li strong { color: #102539; }
+.branch-times li.is-heading span { color: #102539; font-weight: 700; }
+.branch-where address { font-style: normal; white-space: pre-line; line-height: 1.7; color: #33495a; }
+.branch-where a { display: inline-flex; align-items: center; min-height: 44px; margin-top: 6px; font-weight: 700; color: var(--theme-dark); text-underline-offset: 4px; }
+.branch-engagement__content .content-card--feature { min-height: 0; }
+.branch-engagement__media .soon-scene { width: 100%; aspect-ratio: 16 / 10; border-radius: 24px; }
+@media (max-width: 760px) { .branch-engagement__media .soon-scene { aspect-ratio: 4 / 5; } }
+a.team-person { text-decoration: none; }
+a.team-person:hover strong { text-decoration: underline; text-underline-offset: 3px; }

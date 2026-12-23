@@ -1,6 +1,8 @@
 import { MEDIA_SOURCES } from "../../config/site.js";
 import Icon from "../common/Icon.jsx";
+import { GoldGlitter } from "../common/Sweeps.jsx";
 import SocialIcon from "../common/SocialIcon.jsx";
+import { KeepWatchingButton } from "../experience/MiniPlayer.jsx";
 import YouTubePreview from "../media/YouTubePreview.jsx";
 
 /** Latest video from a church channel, with links to watch live. */
@@ -8,6 +10,7 @@ export default function MediaSection({ source }) {
   if (!source) return null;
   return (
     <section className="section section--tight section--media">
+      <GoldGlitter shape="frame" />
       <div className="container media-section">
         <div className="media-section__header">
           <p className="section-label">Media</p>
@@ -45,6 +48,7 @@ export default function MediaSection({ source }) {
               Join the service live when available, catch up on the latest message, or open the full channel
               collection.
             </p>
+            <KeepWatchingButton />
             <div className="footer__socials">
               {MEDIA_SOURCES.home.socials
                 .filter(([name]) => name !== "Instagram")

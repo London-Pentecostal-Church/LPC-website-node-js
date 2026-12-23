@@ -7,7 +7,7 @@ import {
   blockedChoice,
   canServe,
   needsReview,
-  overlappingSessions,
+  bookingClashes,
   readiness,
   readinessClass,
 } from "../../../lib/planner/rules.js";
@@ -46,14 +46,14 @@ function initialForm(session, actor, drafts) {
   };
 }
 
-function OverlapWarning({ session, memberId, position }) {
+function BookingWarning({ session, memberId, position }) {
   const { model, actions } = usePlanner();
-  const clashes = overlappingSessions(session, memberId, model.state.sessions);
+  const clashes = bookingClashes(session, memberId, position, model.state.sessions);
   if (!clashes.length) return null;
   return (
-    <small className="vs-warning" data-overlap-warning="">
-      Also scheduled at{" "}
-      {clashes.map((other, index) => (
+    <small className="vs-warning" data-overlap-warning="" role="status">
+      Booking restriction:{" "}
+      {clashes.map(({ session: other, rule }, index) => (
         <span key={other.id}>
           {index > 0 && "; "}
           <a
@@ -63,13 +63,14 @@ function OverlapWarning({ session, memberId, position }) {
               actions.openClash(other.id);
             }}
           >
-            {other.branch} · {other.name} {other.time}
+            {other.branch} · {other.name} · {other.date} {other.time} ({other.duration} min)
           </a>
+          {rule.type === "travel"
+            ? ` — only ${rule.gapMinutes} min between events; ${rule.requiredMinutes} min travel time is required between branches.`
+            : " — event times overlap."}
         </span>
       ))}
-      {position === "backup"
-        ? ". Reserve overlap is allowed; check cover before calling them."
-        : ". Only overlapping primary duties are blocked."}
+      {" Choose another person or change the event time. Reserve overlaps are allowed only at the same premises/branch."}
     </small>
   );
 }
@@ -126,6 +127,7 @@ function EmergencyFields({ session, view, edit, emergency, setEmergency, assigne
             ))}
             <option value={ADD_VOLUNTEER}>+ Add volunteer…</option>
           </select>
+          {emergency.mode && <BookingWarning memberId={emergency.memberId} position="main" session={session} />}
         </Field>
         <Field label="Notes (optional)">
           <textarea
@@ -282,6 +284,12 @@ export default function MeetingDetailDialog({ sessionId }) {
           One volunteer may cover several roles here if they have the skills. Main and reserve for the same role must be different people.
         </p>
       )}
+      {edit && (
+        <p className="vs-help">
+          Different branches need 1 hour between events, measured from finish to next start. Main duties cannot overlap. Overlapping reserve
+          cover is allowed only at the same premises/branch.
+        </p>
+      )}
       <div className="vs-table-wrap">
         <table className="wp-detail-table">
           <thead>
@@ -324,7 +332,7 @@ export default function MeetingDetailDialog({ sessionId }) {
                                 );
                               })}
                             </select>
-                            <OverlapWarning memberId={value} position={position} session={session} />
+                            <BookingWarning memberId={value} position={position} session={session} />
                           </>
                         ) : (
                           <strong>{value ? model.name(value) : "Not assigned"}</strong>

@@ -1,5 +1,6 @@
 // Finds a channel's live stream or newest service. Shared by the Node server
-// (preview-server.mjs) and the Vercel function (api/youtube/latest.js).
+// (preview-server.mjs), the hosted worker (worker/index.js) and the Vercel
+// function (api/youtube/latest.js).
 
 // YouTube may refuse its channel pages to hosting companies. Its public feeds
 // are the backup, and need the channel ID. Add new branch channels here.
@@ -58,13 +59,15 @@ export async function resolveLatestYouTubeVideo(channelUrl, handle) {
   }
 }
 
-function normalizeChannelUrl(channelUrl, handle) {
+export function normalizeChannelUrl(channelUrl, handle) {
   if (channelUrl) {
     const url = new URL(channelUrl);
     if(url.protocol!=='https:'||!['youtube.com','www.youtube.com','m.youtube.com'].includes(url.hostname)||url.username||url.password||url.port)throw Error('Invalid YouTube channel URL');
+    if(!/^\/(?:@|(?:c|channel|user)\/)?[^/@]+(?:\/(?:videos|streams|live|featured))?\/?$/.test(url.pathname))throw Error('Use a channel URL');
+    url.hostname='www.youtube.com';
     url.search = "";
     url.hash = "";
-    url.pathname = url.pathname.replace(/\/(videos|streams|live)\/?$/, "").replace(/\/$/, "");
+    url.pathname = url.pathname.replace(/\/(videos|streams|live|featured)\/?$/, "").replace(/\/$/, "");
     return url.toString().replace(/\/$/, "");
   }
 
@@ -74,21 +77,24 @@ function normalizeChannelUrl(channelUrl, handle) {
 
 async function findFirstVideo(url, requireLive) {
   const html = await fetchYouTubeHtml(url);
-  const data = extractYtInitialData(html);
-  const renderers = [];
-  collectVideoRenderers(data, renderers);
-
-  const selected = requireLive ? renderers.find(isLiveRenderer) : renderers[0];
-  if (selected?.videoId) {
-    return withOembedMetadata({
-      id: selected.videoId,
-      title: textFromRuns(selected.title) || "Watch on YouTube",
-      thumbnail: bestThumbnail(selected.thumbnail),
-    });
+  const videos = videosFromPage(html);
+  if (videos.length) {
+    const video = pickVideo(videos, requireLive);
+    return video ? withOembedMetadata({ id: video.id, title: video.title, thumbnail: video.thumbnail }) : null;
   }
-
   const fallbackId = firstVideoIdFromHtml(html, requireLive);
   return fallbackId ? withOembedMetadata({ id: fallbackId }) : null;
+}
+
+/** The stream that is live now, or the newest one that has already been shown. */
+export const pickVideo = (videos, requireLive) =>
+  videos.find((video) => (requireLive ? video.live : !video.upcoming)) || null;
+
+/** Every video on a channel page, in YouTube's order and in either page layout. */
+export function videosFromPage(html) {
+  const videos = [];
+  collectVideos(extractYtInitialData(html), videos);
+  return videos.filter((video) => /^[\w-]{11}$/.test(video.id || ""));
 }
 
 async function fetchYouTubeHtml(url) {
@@ -133,12 +139,36 @@ function extractYtInitialData(html) {
   throw new Error("YouTube initial data was incomplete");
 }
 
-function collectVideoRenderers(value, output) {
+function collectVideos(value, output) {
   if (!value || typeof value !== "object") return;
-  if (value.videoRenderer) output.push(value.videoRenderer);
-  for (const child of Object.values(value)) {
-    if (child && typeof child === "object") collectVideoRenderers(child, output);
-  }
+  if (value.videoRenderer) output.push(fromVideoRenderer(value.videoRenderer));
+  if (value.lockupViewModel?.contentType === "LOCKUP_CONTENT_TYPE_VIDEO") output.push(fromLockup(value.lockupViewModel));
+  for (const child of Object.values(value)) collectVideos(child, output);
+}
+
+function fromVideoRenderer(renderer) {
+  return {
+    id: renderer.videoId,
+    title: textFromRuns(renderer.title),
+    thumbnail: bestThumbnail(renderer.thumbnail),
+    live: isLiveRenderer(renderer),
+    upcoming: Boolean(renderer.upcomingEventData),
+  };
+}
+
+/** YouTube's newer layout: the badge on the picture says live or upcoming. */
+function fromLockup(lockup) {
+  const image = lockup.contentImage?.thumbnailViewModel;
+  const badges = (image?.overlays || [])
+    .flatMap((overlay) => overlay.thumbnailBottomOverlayViewModel?.badges || [])
+    .map((badge) => badge.thumbnailBadgeViewModel || {});
+  return {
+    id: lockup.contentId,
+    title: lockup.metadata?.lockupMetadataViewModel?.title?.content || "",
+    thumbnail: image?.image?.sources?.at(-1)?.url || "",
+    live: badges.some((badge) => /_LIVE$/.test(badge.badgeStyle || "") || JSON.stringify(badge.icon || "").includes('"LIVE"')),
+    upcoming: badges.some((badge) => /^upcoming$/i.test(badge.text || "")),
+  };
 }
 
 function isLiveRenderer(renderer) {

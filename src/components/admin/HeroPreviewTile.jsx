@@ -1,6 +1,6 @@
 import { Link } from "react-router";
-import { videoType } from "../../lib/heroes.js";
-import { ResponsiveImage } from "../media/HeroMedia.jsx";
+import { usesPastorPortraits, videoType } from "../../lib/heroes.js";
+import PastorCollage from "../media/PastorCollage.jsx";
 
 function TileVideo({ src, poster }) {
   return (
@@ -10,38 +10,64 @@ function TileVideo({ src, poster }) {
   );
 }
 
-/** Admin preview of the home hero, linking to its editor. */
-export function HomeHeroPreviewTile({ config, large = false }) {
-  return (
-    <Link className={`admin-hero-tile${large ? " admin-hero-tile--large" : ""}`} data-admin-preview="home" to="/lpcadmin/hero/home">
-      <span className="admin-hero-tile__media" style={{ "--tile-scale": config.scale || "1", "--tile-fit": config.fit || "cover" }}>
-        {config.video ? <TileVideo key={config.video} poster={config.poster} src={config.video} /> : <img src={config.poster} alt="Home hero poster" />}
+/** A link to the hero's editor, or a plain box for the large preview inside it. */
+function Tile({ heroKey, large, focal, scale, fit, title, mode, children }) {
+  const props = { className: `admin-hero-tile${large ? " admin-hero-tile--large" : ""}`, "data-admin-preview": heroKey };
+  const content = (
+    <>
+      <span className="admin-hero-tile__media" style={{ "--tile-focal": focal || "center", "--tile-scale": scale || "1", "--tile-fit": fit || "cover" }}>
+        {children}
       </span>
       <span className="admin-hero-tile__body">
-        <strong>Home</strong>
-        <span>{config.video ? "Video hero" : "Image fallback"}</span>
+        <strong>{title}</strong>
+        <span>{mode}</span>
       </span>
-    </Link>
+    </>
+  );
+  return large ? <div {...props}>{content}</div> : <Link {...props} to={`/lpcadmin/hero/${heroKey}`}>{content}</Link>;
+}
+
+/** Admin preview of the home hero. The large one shows the chosen device. */
+export function HomeHeroPreviewTile({ config, large = false, device = "desktop" }) {
+  const phone = large && device === "phone";
+  return (
+    <Tile
+      fit={(phone && config.mobileFit) || config.fit}
+      focal={(phone && config.mobileFocal) || config.focal}
+      heroKey="home"
+      large={large}
+      mode={config.video ? "Video" : "Photo"}
+      scale={(phone && config.mobileScale) || config.scale}
+      title="Home"
+    >
+      {config.video ? <TileVideo key={config.video} poster={config.poster} src={config.video} /> : <img alt="Home banner photo" src={config.poster} />}
+    </Tile>
   );
 }
 
-/** Admin preview of a page or branch hero, linking to its editor. */
-export function HeroPreviewTile({ heroKey, label, config, large = false }) {
-  const mode = config.video ? "Video hero" : config.mobileImage ? "Desktop + mobile images" : "Image hero";
-  const style = { "--tile-focal": config.desktopFocal, "--tile-scale": config.desktopScale, "--tile-fit": config.desktopFit };
+/** Admin preview of a page or branch hero. The large one shows the chosen device. */
+export function HeroPreviewTile({ heroKey, label, config, large = false, device = "desktop" }) {
+  const phone = large && device === "phone";
+  const portraits = usesPastorPortraits(heroKey, config);
+  const image = (phone && config.mobileImage) || config.desktopImage;
+  const mode = portraits ? "Portraits from the pastors list" : config.video ? "Video" : config.mobileImage ? "Photos for computer and phone" : "Photo";
   return (
-    <Link className={`admin-hero-tile${large ? " admin-hero-tile--large" : ""}`} data-admin-preview={heroKey} to={`/lpcadmin/hero/${heroKey}`}>
-      <span className="admin-hero-tile__media" style={style}>
-        {config.video ? (
-          <TileVideo key={config.video} poster={config.desktopImage} src={config.video} />
-        ) : (
-          <ResponsiveImage alt={`${label} hero`} desktopImage={config.desktopImage} mobileImage={config.mobileImage} />
-        )}
-      </span>
-      <span className="admin-hero-tile__body">
-        <strong>{label}</strong>
-        <span>{mode}</span>
-      </span>
-    </Link>
+    <Tile
+      fit={phone ? config.mobileFit : config.desktopFit}
+      focal={phone ? config.mobileFocal : config.desktopFocal}
+      heroKey={heroKey}
+      large={large}
+      mode={mode}
+      scale={phone ? config.mobileScale : config.desktopScale}
+      title={label}
+    >
+      {portraits ? (
+        <PastorCollage />
+      ) : config.video ? (
+        <TileVideo key={config.video} poster={image} src={config.video} />
+      ) : (
+        <img alt={`${label} banner`} src={image} />
+      )}
+    </Tile>
   );
 }

@@ -1,14 +1,160 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { useSiteData } from "../../hooks/useSiteData.js";
-import { BRANCH_TEXT_FIELDS, getBranchEditorValues } from "../../lib/branches.js";
+import { useUnsavedGuard } from "../../hooks/useUnsavedGuard.js";
+import { BRANCH_TEXT_FIELDS, branchVideoChoice, getBranchEditorValues } from "../../lib/branches.js";
+import { branchVisitGaps, matchesQuery } from "../../lib/admin.js";
 import { fetchBranchRecovery } from "../../services/api.js";
 import AssetPickerInput from "../../components/admin/AssetPickerInput.jsx";
-import Footer from "../../components/layout/Footer.jsx";
 
 function prepareBranches(value) {
   return Object.fromEntries(
     Object.entries(value).map(([slug, branch]) => [slug, getBranchEditorValues(slug, branch)]),
+  );
+}
+
+/** What visitors will see on the branch card, before it is published. */
+export function BranchVisitorPreview({ branch }) {
+  const rows = [
+    ["When we meet", branch.services || "Service times to confirm"],
+    ["Where to find us", branch.address || "Meeting location to confirm"],
+    ["Local contact", branch.contact],
+  ];
+  return (
+    <article className="branch-draft-card" style={{ "--draft-color": branch.color || "#173c53" }}>
+      <p>Visitor card · unpublished preview</p>
+      <h3>{branch.churchName || branch.name || "Your church"}</h3>
+      {rows.map(
+        ([label, value]) =>
+          value && (
+            <div key={label}>
+              <strong>{label}</strong>
+              <p style={{ whiteSpace: "pre-line" }}>{value}</p>
+            </div>
+          ),
+      )}
+    </article>
+  );
+}
+
+const VIDEO_CHOICE = {
+  latest: "Visitors see: the live service, or the latest one when nothing is live.",
+  fixed: "Visitors see: this one video, all the time, even during a live service.",
+  none: "Visitors see: the “Coming soon” scene. Add the YouTube channel URL to show live and latest services.",
+  channel: "This is a channel address, not a single video, so it can’t be saved here. Put it in “YouTube channel URL” and leave this box blank.",
+  invalid: "This isn’t a link to one YouTube video, so it can’t be saved here. Copy the link from the video’s Share button, or leave this box blank.",
+};
+
+/** The optional fixed video, with what the current choice shows visitors. */
+function FixedVideoField({ slug, branch, onChange }) {
+  const id = `video-${slug}`;
+  const choice = branchVideoChoice(branch);
+  const wrong = choice === "channel" || choice === "invalid";
+  return (
+    <div className="branch-video-field">
+      <label htmlFor={id}>YouTube video or livestream URL (optional)</label>
+      <input
+        aria-describedby={`${id}-help ${id}-now`}
+        aria-invalid={wrong || undefined}
+        id={id}
+        maxLength={200}
+        name="videoUrl"
+        onChange={(event) => onChange(event.currentTarget.value)}
+        placeholder="Blank: live or latest service"
+        value={branch.videoUrl || ""}
+      />
+      <ul id={`${id}-help`}>
+        <li>
+          <strong>Leave blank</strong> to show the live service, or the latest one from the channel.
+        </li>
+        <li>
+          <strong>Add a link</strong> to always show that one video on the Watch page and the branch page.
+        </li>
+      </ul>
+      <p className={wrong ? "is-wrong" : undefined} id={`${id}-now`} role="status">
+        {VIDEO_CHOICE[choice]}
+      </p>
+      {branch.videoUrl && (
+        <button className="btn btn--outline" onClick={() => onChange("")} type="button">
+          Clear and show live or latest
+        </button>
+      )}
+    </div>
+  );
+}
+
+function BranchFields({ slug, branch, onChange, onRemove }) {
+  const [previewing, setPreviewing] = useState(false);
+  const update = (field) => (event) => onChange(field, event.currentTarget.value);
+  const input = (field, label, required) => (
+    <label key={field}>
+      {label}
+      <input maxLength={200} name={field} onChange={update(field)} required={required} value={branch[field] || ""} />
+    </label>
+  );
+  const area = (field, label, placeholder, rows = 3) => (
+    <label key={field}>
+      {label}
+      <textarea maxLength={5000} name={field} onChange={update(field)} placeholder={placeholder} rows={rows} value={branch[field] || ""} />
+    </label>
+  );
+  return (
+    <div className="pastor-editor branch-editor-fields">
+      <div className="branch-essential-grid">
+        {input("name", "Branch name", true)}
+        {input("churchName", "Church name", true)}
+        {area("address", "Address", "Hall or church name, street, town and postcode")}
+        {area("services", "Service times", "One per line, for example:\nSunday Worship – Every Sunday from 4:30 PM", 5)}
+        {area("contact", "Contact details")}
+      </div>
+      <button aria-expanded={previewing} className="btn btn--outline" onClick={() => setPreviewing((value) => !value)} type="button">
+        {previewing ? "Hide visitor preview" : "Preview visitor card"}
+      </button>
+      {previewing && <BranchVisitorPreview branch={branch} />}
+      <details className="branch-extra">
+        <summary>Introduction, photos &amp; branding</summary>
+        <div className="branch-extra-fields">
+          {area("summary", "Introduction")}
+          {input("subtitle", "Label")}
+          <label>
+            Branch colour
+            <span className="admin-colour-control">
+              <input aria-label="Choose branch colour" name="color" onChange={update("color")} type="color" value={branch.color || "#1f59cb"} />
+              <output>{branch.color || "#1f59cb"}</output>
+            </span>
+          </label>
+          {[["logo", "Logo"], ["image", "Branch photo"]].map(([field, label]) => (
+            <div aria-label={label} className="admin-choice-group" key={field} role="group">
+              <strong>{label}</strong>
+              <AssetPickerInput name={field} onChange={(value) => onChange(field, value)} value={branch[field] || ""} />
+            </div>
+          ))}
+        </div>
+      </details>
+      <details className="branch-extra">
+        <summary>Watch &amp; social media</summary>
+        <div className="branch-extra-fields">
+          {input("youtubeUrl", "YouTube channel URL")}
+          <FixedVideoField branch={branch} onChange={(value) => onChange("videoUrl", value)} slug={slug} />
+          {input("facebookUrl", "Facebook URL")}
+          {input("instagramUrl", "Instagram URL")}
+          <label>
+            Video playback
+            <select name="autoplay" onChange={update("autoplay")} value={branch.autoplay === "click" ? "click" : "silent"}>
+              <option value="silent">Muted autoplay</option>
+              <option value="click">Play when clicked</option>
+            </select>
+          </label>
+          <Link to="/watch">View Watch dashboard</Link>
+        </div>
+      </details>
+      <div className="branch-card-actions">
+        <Link to={`/branches/${encodeURIComponent(slug)}`}>View church page →</Link>
+        <button className="btn btn--outline" onClick={onRemove} type="button">
+          Remove branch
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -37,6 +183,19 @@ function BranchEditor() {
   const [recoveryStatus, setRecoveryStatus] = useState("");
   const [checkingRecovery, setCheckingRecovery] = useState(false);
   const [recovering, setRecovering] = useState(false);
+  const [query, setQuery] = useState("");
+  const [incompleteOnly, setIncompleteOnly] = useState(false);
+  const gaps = Object.fromEntries(Object.entries(branches).map(([slug, branch]) => [slug, branchVisitGaps(branch)]));
+  // A branch being edited stays in the list even once it is complete.
+  const visible = Object.entries(branches).filter(
+    ([slug, branch]) =>
+      !branch.name ||
+      (matchesQuery(query, branch.name, branch.churchName, branch.address, branch.services) &&
+        (!incompleteOnly || gaps[slug].length || openSlug === slug)),
+  );
+
+  const changed = JSON.stringify(branches) !== JSON.stringify(prepareBranches(savedConfig.branches));
+  useUnsavedGuard(changed);
 
   function updateBranch(slug, field, value) {
     setBranches((current) => ({
@@ -143,6 +302,12 @@ function BranchEditor() {
 
   async function save(event) {
     event.preventDefault();
+    const wrong = Object.entries(branches).find(([, branch]) => ["channel", "invalid"].includes(branchVideoChoice(branch)));
+    if (wrong) {
+      setOpenSlug(wrong[0]);
+      setMessage(`Not saved. Check “YouTube video or livestream URL” for ${wrong[1].name || "the new branch"}, under Watch & social media.`);
+      return;
+    }
     setSaving(true);
     setMessage("Saving branches...");
     try {
@@ -165,22 +330,16 @@ function BranchEditor() {
     }
   }
 
-  const textFields = [
-    ["name", "Branch name", true],
-    ["churchName", "Church name", true],
-    ["subtitle", "Label"],
-    ["youtubeUrl", "YouTube channel URL"],
-    ["videoUrl", "YouTube video or livestream URL"],
-    ["facebookUrl", "Facebook URL"],
-    ["instagramUrl", "Instagram URL"],
-  ];
-
   return (
-    <section className="section">
+    <section className="section branch-studio">
       <div className="container">
-        <Link to="/lpcadmin">Back to admin</Link>
-        <h1 className="section-title">Manage branches</h1>
-        <p>Add or remove branches and update their details. Save branches to publish your changes.</p>
+        <header className="branch-studio-heading">
+          <p className="section-label">Church information</p>
+          <h1 className="section-title">Church branches</h1>
+          <p>Choose a church to change its address, service times, photos and links.</p>
+        </header>
+        <details className="branch-data-tools">
+        <summary>Backups &amp; data transfer</summary>
         <div className="admin-form__actions">
           <button
             className="btn btn--outline"
@@ -191,10 +350,10 @@ function BranchEditor() {
             {checkingRecovery ? "Checking backups..." : "Check backups for missing details"}
           </button>
           <button className="btn btn--outline" onClick={exportBranches} type="button">
-            Export saved JSON
+            Download a copy
           </button>
           <label className="btn btn--outline">
-            Import JSON
+            Load a copy
             <input
               accept=".json,application/json"
               hidden
@@ -233,22 +392,46 @@ function BranchEditor() {
             </>
           )}
         </div>
+        </details>
         <form
           className="admin-form"
           id="branches-form"
           onInvalidCapture={(event) => {
             const card = event.target.closest("[data-branch-slug]");
-            if (card) setOpenSlug(card.dataset.branchSlug);
+            if (!card) return;
+            setQuery("");
+            setIncompleteOnly(false);
+            setOpenSlug(card.dataset.branchSlug);
+            // The field may sit in a closed part of the card.
+            const part = event.target.closest(".branch-extra");
+            if (part) part.open = true;
           }}
           onSubmit={save}
         >
+          <div className="branch-completion-filters">
+            <label>
+              Find a church
+              <input onChange={(event) => setQuery(event.target.value)} placeholder="Church, town or address" type="search" value={query} />
+            </label>
+            <label>
+              <input checked={incompleteOnly} onChange={(event) => setIncompleteOnly(event.target.checked)} type="checkbox" /> Only
+              missing visitor details
+            </label>
+          </div>
+          <p role="status">
+            Showing {visible.length} of {Object.keys(branches).length} churches ·{" "}
+            {Object.values(gaps).filter((list) => list.length).length} need visitor details overall
+          </p>
+          {!visible.length && <p>No matching churches. Clear the search or completion filter.</p>}
           <div id="branch-editor-list">
             {Object.entries(branches).map(([slug, branch]) => (
               <details
                 className="branch-editor-card"
                 data-branch-slug={slug}
+                hidden={!visible.some(([key]) => key === slug)}
                 key={slug}
                 onToggle={(event) => {
+                  if (event.target !== event.currentTarget) return;
                   const isOpen = event.currentTarget.open;
                   setOpenSlug((current) =>
                     isOpen ? slug : current === slug ? null : current,
@@ -261,116 +444,38 @@ function BranchEditor() {
                   <span className="branch-editor-icon">
                     {branch.logo ? <img src={branch.logo} alt="" /> : "⌂"}
                   </span>
-                  <span>
+                  <span className="branch-card-identity">
                     <strong data-branch-title>{branch.name || "New branch"}</strong>
-                    <small>{branch.churchName || "Add branch details"}</small>
+                    <small>{branch.churchName || "Add church details"}</small>
+                    <span className="branch-readiness" data-branch-readiness="" data-ready={!gaps[slug].length}>
+                      {gaps[slug].length ? `${gaps[slug].join(" + ")} missing` : "Visit details ready"}
+                    </span>
                   </span>
-                  <span className="branch-admin-colour-dot" aria-hidden="true" />
                   <span className="branch-editor-chevron">⌄</span>
                 </summary>
-                <div className="pastor-editor branch-editor-fields">
-                  {textFields.map(([field, label, required]) => (
-                    <label key={field}>
-                      {label}
-                      <input
-                        maxLength={200}
-                        name={field}
-                        onChange={(event) =>
-                          updateBranch(slug, field, event.currentTarget.value)
-                        }
-                        required={required}
-                        value={branch[field] || ""}
-                      />
-                    </label>
-                  ))}
-                  <label>
-                    Branch colour
-                    <span className="admin-colour-control">
-                      <input
-                        aria-label="Choose branch colour"
-                        name="color"
-                        onChange={(event) =>
-                          updateBranch(slug, "color", event.currentTarget.value)
-                        }
-                        type="color"
-                        value={branch.color || "#1f59cb"}
-                      />
-                      <output data-colour-value>{branch.color || "#1f59cb"}</output>
-                    </span>
-                  </label>
-                  {[
-                    ["logo", "Logo"],
-                    ["image", "Branch photo"],
-                  ].map(([field, label]) => (
-                    <label key={field}>
-                      {label}
-                      <AssetPickerInput
-                        name={field}
-                        onChange={(value) => updateBranch(slug, field, value)}
-                        value={branch[field] || ""}
-                      />
-                    </label>
-                  ))}
-                  {[
-                    ["summary", "Introduction"],
-                    ["address", "Address"],
-                    ["services", "Service times"],
-                    ["contact", "Contact details"],
-                  ].map(([field, label]) => (
-                    <label key={field}>
-                      {label}
-                      <textarea
-                        maxLength={5000}
-                        name={field}
-                        onChange={(event) =>
-                          updateBranch(slug, field, event.currentTarget.value)
-                        }
-                        rows={3}
-                        value={branch[field] || ""}
-                      />
-                    </label>
-                  ))}
-                  <h3>Watch dashboard and social links</h3>
-                  <label>
-                    Video playback
-                    <select
-                      name="autoplay"
-                      onChange={(event) =>
-                        updateBranch(slug, "autoplay", event.currentTarget.value)
-                      }
-                      value={branch.autoplay === "click" ? "click" : "silent"}
-                    >
-                      <option value="silent">Muted autoplay</option>
-                      <option value="click">Play when clicked</option>
-                    </select>
-                  </label>
-                  <p>
-                    Paste a specific YouTube video or live link for the preview.
-                    Channel links automatically preview the latest service; a
-                    specific video link overrides this.
-                  </p>
-                  <Link to={`/branches/${slug}`}>View branch page</Link>
-                  <Link to="/watch">View Watch dashboard</Link>
-                  <button
-                    className="btn btn--outline"
-                    onClick={() => removeBranch(slug)}
-                    type="button"
-                  >
-                    Remove branch
-                  </button>
-                </div>
+                <BranchFields
+                  branch={branch}
+                  onChange={(field, value) => updateBranch(slug, field, value)}
+                  onRemove={() => removeBranch(slug)}
+                  slug={slug}
+                />
               </details>
             ))}
           </div>
-          <div className="admin-form__actions">
-            <button className="btn btn--outline" onClick={addBranch} type="button">
-              Add branch
-            </button>
-            <button className="btn btn--gold" disabled={saving} type="submit">
-              {saving ? "Saving..." : "Save branches"}
-            </button>
+          <div className="branch-publish-bar">
+            <div>
+              <strong>{changed ? "Unsaved changes" : "All changes saved"}</strong>
+              <p id="branches-message" role="status">{message || (changed ? "Visitors will see them once you save." : "")}</p>
+            </div>
+            <div className="branch-publish-actions">
+              <button className="btn btn--outline" onClick={addBranch} type="button">
+                Add branch
+              </button>
+              <button className="btn btn--gold" disabled={saving} type="submit">
+                {saving ? "Saving..." : "Save branches"}
+              </button>
+            </div>
           </div>
-          <p id="branches-message" role="status">{message}</p>
         </form>
       </div>
     </section>
@@ -391,7 +496,6 @@ export default function BranchAdminPage() {
           </div>
         </section>
       )}
-      <Footer />
     </>
   );
 }

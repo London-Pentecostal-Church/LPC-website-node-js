@@ -3,8 +3,8 @@ import { handleVolunteers } from './worker/volunteers.mjs';
 import { createServer } from "node:http";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { mkdir, readFile, readdir, rm, stat, writeFile, rename } from "node:fs/promises";
-import { createReadStream, existsSync } from "node:fs";
-import { basename, dirname, extname, join, normalize, resolve } from "node:path";
+import { createReadStream, existsSync, statSync } from "node:fs";
+import { basename, dirname, extname, join, normalize, resolve, sep } from "node:path";
 import { calendarEvents } from './worker/calendar.mjs';
 import { resolveLatestYouTubeVideo } from './worker/youtube.mjs';
 import { sendContact } from './worker/contact-mail.mjs';
@@ -60,9 +60,9 @@ createServer(async (request, response) => {
       let raw; try { raw=['GET','HEAD'].includes(request.method)?undefined:await readLimitedBody(request,150000); } catch {sendJson(response,413,{error:'Request too large'});return;}
       const headers=new Headers(request.headers); headers.delete('cf-connecting-ip'); headers.set('x-volunteer-client',request.socket.remoteAddress||'unknown');
       const protocol=request.socket.encrypted?'https:':(process.env.PUBLIC_ORIGIN?new URL(process.env.PUBLIC_ORIGIN).protocol:request.headers['x-forwarded-proto']==='https'?'https:':'http:');
-      const apiRequest=new Request(protocol+'//'+request.headers.host+url.pathname,{method:request.method,headers,body:raw});
+      const apiRequest=new Request(protocol+'//'+request.headers.host+url.pathname+url.search,{method:request.method,headers,body:raw});
       const execute=()=>handleVolunteers(apiRequest,{emailReady:accountMailConfigured(process.env),sendAccountMail:message=>sendAccountMail(process.env,message),getState:()=>volunteerRead('state'),saveState:async(value,expected)=>{const previous=await volunteerRead('state');if((previous?.revision||0)!==expected)throw Object.assign(new Error('Schedule changed. Reload before saving.'),{status:409});await volunteerWrite('state',value);},getKey:volunteerRead,putKey:volunteerWrite},isAuthenticated(request)?{id:'admin',name:adminUsername,admin:true}:null);
-      const result=await (volunteerQueue=volunteerQueue.catch(()=>{}).then(execute)); response.writeHead(result.status,Object.fromEntries(result.headers));response.end(await result.text());return;
+      const result=await (volunteerQueue=volunteerQueue.catch(()=>{}).then(execute)); response.writeHead(result.status,Object.fromEntries(result.headers));response.end(Buffer.from(await result.arrayBuffer()));return;
     }
     if(url.pathname==='/api/contact'){
       if(request.method!=='POST'){sendJson(response,405,{error:'Method not allowed'});return;}
@@ -238,6 +238,10 @@ createServer(async (request, response) => {
       if (request.method !== "GET") {
         response.writeHead(405, { "content-type": "text/plain; charset=utf-8" });
         response.end("Method not allowed");
+        return;
+      }
+      if (!isAuthenticated(request)) {
+        sendJson(response, 401, { error: "Not authenticated" });
         return;
       }
 
@@ -884,16 +888,15 @@ function summarizeConfigBackup(type, config) {
 
 function normalizePastorThoughtConfig(config) {
   return {
-    kicker: String(config?.kicker || "Pastor's Thought").trim(),
-    title: String(config?.title || "A word of encouragement for this week.").trim(),
-    author: String(config?.author || "LPC Pastoral Team").trim(),
+    kicker: String(config?.kicker || "Newsletter").trim(),
+    title: String(config?.title || "News & updates from LPC").trim(),
+    author: String(config?.author || "").trim(),
     date: String(config?.date || "").trim(),
-    body: String(
-      config?.body ||
-        "Use this space to share a short pastoral reflection, Scripture encouragement, or thought connected to the messages and worship life of the church.",
-    ).trim(),
-    ctaText: String(config?.ctaText || "Watch Sermons").trim(),
-    ctaHref: String(config?.ctaHref || "#/watch").trim(),
+    body: String(config?.body || "").trim(),
+    image: String(config?.image || "").trim(),
+    imageAlt: String(config?.imageAlt || "").trim(),
+    ctaText: String(config?.ctaText || "").trim(),
+    ctaHref: String(config?.ctaHref || "").trim(),
   };
 }
 
@@ -958,17 +961,22 @@ function getCookie(request, name) {
   return match ? decodeURIComponent(match.slice(prefix.length)) : "";
 }
 
+/** True for a file inside the folder; opening a folder would stop the server. */
+function isFileWithin(folder, filePath) {
+  return filePath.startsWith(normalize(folder) + sep) && Boolean(statSync(filePath, { throwIfNoEntry: false })?.isFile());
+}
+
 async function serveStatic(pathname, response) {
   const requested = pathname === "/" ? "/index.html" : decodeURIComponent(pathname);
   const candidate=resolve(root,'.'+requested);
-  if(candidate===volunteerRoot||candidate.startsWith(volunteerRoot+'/')||requested.split('/').some(p=>p==='.private-volunteers'||p==='volunteer-private')) {sendJson(response,404,{error:'Not found'});return;}
+  if(candidate===volunteerRoot||candidate.startsWith(volunteerRoot+'/')||requested.split(/[\\/]/).some(p=>p==='.private-volunteers'||p==='volunteer-private')||/^[\\/]assets[\\/]data[\\/]backups([\\/]|$)/i.test(requested)) {sendJson(response,404,{error:'Not found'});return;}
 
   const clientRoot = existsSync(join(root, "dist", "client"))
     ? join(root, "dist", "client")
     : root;
   const filePath = normalize(join(clientRoot, requested));
 
-  if (!filePath.startsWith(clientRoot) || !existsSync(filePath)) {
+  if (!isFileWithin(clientRoot, filePath)) {
     response.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
     response.end("Not found");
     return;
@@ -979,14 +987,14 @@ async function serveStatic(pathname, response) {
     ? "no-cache"
     : "public, max-age=3600";
   response.writeHead(200, { "content-type": contentType, "cache-control": cacheControl });
-  createReadStream(filePath).pipe(response);
+  createReadStream(filePath).on("error", () => response.destroy()).pipe(response);
 }
 
 async function serveUploaded(pathname, response) {
   const requested = decodeURIComponent(pathname.replace(/^\/uploads\//, ""));
   const filePath = normalize(join(uploadsRoot, requested));
 
-  if (!filePath.startsWith(uploadsRoot) || !existsSync(filePath)) {
+  if (!isFileWithin(uploadsRoot, filePath)) {
     response.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
     response.end("Not found");
     return;
@@ -994,7 +1002,7 @@ async function serveUploaded(pathname, response) {
 
   const contentType = contentTypes[extname(filePath).toLowerCase()] || "application/octet-stream";
   response.writeHead(200, { "content-type": contentType, "cache-control": "public, max-age=3600" });
-  createReadStream(filePath).pipe(response);
+  createReadStream(filePath).on("error", () => response.destroy()).pipe(response);
 }
 
 function sendJson(response, status, data) {

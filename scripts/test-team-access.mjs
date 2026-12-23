@@ -1,3 +1,5 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { ADMIN_TOOL_GROUPS } from '../src/lib/admin.js';
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -5,7 +7,7 @@ import { closeModules, h, loadModule, renderPlanner } from './react-test-utils.m
 import { listSourceFiles } from './source-files.mjs';
 import { landing, signOut } from '../src/lib/teamAuth.js';
 import { timeValue } from '../src/lib/planner/format.js';
-import { createPlannerModel, landingView, memberChoices, resolveView } from '../src/lib/planner/model.js';
+import { createPlannerModel, landingView, memberChoices, resolveView, teamMenu } from '../src/lib/planner/model.js';
 
 after(closeModules);
 
@@ -69,15 +71,22 @@ test('Role menus expose only the permitted planner lanes and always offer sign-o
     const model = createPlannerModel({ state: { actor, notifications: [], members: [], sessions: [] }, weekStart: '2030-01-01' });
     const html = await renderPlanner(h(PlannerHeader, { usersPage: false }), { model });
     assert(html.includes('Sign out'));
-    assert(html.includes('Sign in as another account'));
+    assert(html.includes('aria-label="Signed-in account" class="wp-account-identity" role="group"'));
+    assert(html.includes('<strong class="wp-account-name">'+actor.name+'</strong>'));
+    assert(html.includes('<b>Role:</b>'));
+    assert(!html.includes('Sign in as another account'));
+    assert(!html.includes('data-tab="meetings" class="vs-btn vs-btn--secondary">Church meetings'));
     assert.equal(html.includes('data-tab="pastoral"'), !!(actor.admin || actor.manage?.includes('ministry')));
     assert.equal(html.includes('data-tab="choir"'), !!(actor.admin || actor.manage?.includes('service')));
     assert.equal(html.includes('Members &amp; skills'), !!actor.admin);
     assert(!html.includes('Create account'));
-    const home = landing(actor);
-    assert(html.includes(`href="${home.href}"`));
-    assert(html.indexOf(home.label) < html.indexOf('<header'));
-    assert(html.includes('href="#/home"'));
+    // The planner's own header has no return link; only the users page does.
+    assert(!html.includes('aria-label="Return navigation"'));
+    if (actor.admin) {
+      const users = await renderPlanner(h(PlannerHeader, { usersPage: true }), { model });
+      assert(read('src/components/layout/SiteLayout.jsx').includes('        <TeamMenu />'));
+      assert.equal(teamMenu({ admin: true })[0].href, '#/lpcadmin');
+    }
   }
 });
 
@@ -115,8 +124,8 @@ test('Failed logout or a retained session never switches to another account', as
 });
 
 test('Main admin opens a dedicated, administrator-only user management route', async () => {
-  const dashboard = read('src/pages/admin/AdminDashboardPage.jsx');
-  assert(dashboard.indexOf('"/lpcadmin/users"') < dashboard.indexOf('"/lpcadmin/volunteers"'));
+  const tools = ADMIN_TOOL_GROUPS.flatMap((group) => group.tools.map(([path]) => path));
+  assert(tools.includes('users') && tools.indexOf('users') < tools.indexOf('volunteers'));
   // The users route sits inside the admin-only guard and opens the planner's users page.
   const routes = read('src/routes.jsx');
   const guarded = routes.slice(routes.indexOf('<Route element={<RequireAdmin />}>'));
@@ -132,9 +141,24 @@ test('Main admin opens a dedicated, administrator-only user management route', a
   const model = createPlannerModel({ state: { actor, notifications: [], members: [], sessions: [] }, tab: 'members' });
   const html = await renderPlanner(h(PlannerHeader, { usersPage: true }), { model });
   assert(html.includes('<h1>Users &amp; access</h1>'));
-  assert(html.includes('Main admin menu'));
+  assert(teamMenu(actor).some((item) => item.href === '#/lpcadmin'));
   assert(!html.includes('Coordinator settings'));
   assert(read('src/components/volunteers/VolunteerPlanner.jsx').includes('planner && usersPage && actor?.admin ? " wp-users-page"'));
+});
+
+test('Team menu shows admins the admin links, each role its own pages and visitors nothing', async () => {
+  const labels = (actor) => teamMenu(actor).map((item) => item.label);
+  assert.deepEqual(labels(null), []);
+  assert.deepEqual(labels({ admin: true }), ['Main admin menu', 'Weekly planner', 'Website home']);
+  assert.deepEqual(labels({ manage: ['ministry'] }), ['My Week', 'Pastoral Planner', 'Church Meetings', 'Website home']);
+  assert.deepEqual(labels({ manage: ['service'] }), ['My Week', 'Choir & Media', 'Church Meetings', 'Website home']);
+  assert.deepEqual(labels({ manage: [] }), ['My Week', 'Website home']);
+  const { TeamSessionContext } = await loadModule('/src/context/teamSessionContext.js');
+  const { default: TeamMenu } = await loadModule('/src/components/layout/TeamMenu.jsx');
+  const render = (actor) => renderToStaticMarkup(h(TeamSessionContext.Provider, { value: { actor } }, h(TeamMenu)));
+  assert.equal(render(null), '');
+  assert(!render({ manage: ['service'] }).includes('lpcadmin'));
+  assert(render({ admin: true }).includes('#/lpcadmin'));
 });
 
 test('Return destinations match each role and links work even when the URL already matches', async () => {
@@ -158,20 +182,27 @@ test('Return destinations match each role and links work even when the URL alrea
   }
 });
 
-test('User management starts with a picker and opens only the selected profile', async () => {
+test('User management previews only the selected profile, filters access groups and opens its editor', async () => {
   const members = [
-    { id: 'z', name: 'Zoe Example', username: 'zoe', active: true, teams: [], branches: [], skills: [] },
+    { id: 'z', name: 'Zoe Example', username: 'zoe', active: true, manage: ['service'], teams: [], branches: ['Main Church'], skills: [] },
     { id: 'a', name: 'Alex Example', username: 'alex', active: false, teams: [], branches: [], skills: [] },
   ];
-  const { default: MembersView } = await loadModule('/src/components/volunteers/MembersView.jsx');
+  const { default: MembersView, SelectedUser } = await loadModule('/src/components/volunteers/MembersView.jsx');
   const model = createPlannerModel({ state: { actor: { admin: true }, members, sessions: [], pendingAccounts: [] }, tab: 'members' });
   const html = await renderPlanner(h(MembersView, { emailEnabled: true }), { model });
-  assert(html.includes('Select existing user')); assert(html.includes('Add new user'));
+  assert(html.includes('Select existing user')); assert(html.includes('Add new user')); assert(html.includes('Access group'));
+  assert(html.includes('Schedulers (1)')); assert(html.includes('Inactive people (1)'));
   assert(!html.includes('<table')); assert(!html.includes('name="skills"')); assert(!html.includes('name="manage"'));
   assert(html.includes('data-user-select'));
   assert.deepEqual(memberChoices(members, 'ALEX').map(choice => choice[0]), ['a']);
   assert.equal(memberChoices(members, 'nobody').length, 0);
   assert.deepEqual(memberChoices(members).map(choice => choice[0]), ['a', 'z']);
-  // Choosing a person opens only their profile dialog.
-  assert(read('src/components/volunteers/MembersView.jsx').includes('actions.openDialog("member", { memberId: event.target.value })'));
+  assert.deepEqual(memberChoices(members, '', 'scheduler').map(choice => choice[0]), ['z']);
+  // Nothing is shown or editable until a person is chosen; then only that person.
+  assert(html.includes('Choose a person to preview')); assert(!html.includes('vs-selected-user-facts'));
+  const empty = await renderPlanner(h(SelectedUser, {}), { model });
+  assert(empty.includes('disabled=""'));
+  const preview = await renderPlanner(h(SelectedUser, { member: members[0] }), { model });
+  assert(preview.includes('Zoe Example')); assert(preview.includes('Choir &amp; media scheduler')); assert(!preview.includes('Alex Example'));
+  assert(!preview.includes('disabled=""'));
 });

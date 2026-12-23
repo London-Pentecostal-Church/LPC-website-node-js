@@ -1,188 +1,129 @@
-import { useCallback, useEffect, useState } from "react";
-import { createPortal } from "react-dom";
-import { deleteAsset, fetchAssets, setAssetProtection, uploadAsset } from "../../services/api.js";
-
-function ProtectionActions({ item, busy, onProtect, onDelete }) {
-  if (item.protection === "protected") return <span className="asset-picker__protected">Protected Asset</span>;
-  if (item.protection === "user-protected")
-    return (
-      <>
-        <span className="asset-picker__protected">User protected</span>
-        <button className="asset-picker__delete" disabled={busy} onClick={() => onProtect(item.path, false)} type="button">
-          Unprotect
-        </button>
-      </>
-    );
-  return (
-    <>
-      <button className="asset-picker__delete" disabled={busy} onClick={() => onProtect(item.path, true)} type="button">
-        Protect
-      </button>
-      <button className="asset-picker__delete" disabled={busy} onClick={() => onDelete(item.path)} type="button">
-        Delete
-      </button>
-    </>
-  );
-}
+import { useState } from "react";
+import { useMediaLibrary } from "../../hooks/useMediaLibrary.js";
+import { filterMedia, pageWindow } from "../../lib/admin.js";
+import ModalDialog from "../common/ModalDialog.jsx";
+import AssetProtection from "./AssetProtection.jsx";
+import MediaPager from "./MediaPager.jsx";
 
 /**
  * Modal media library for choosing, uploading, protecting or deleting an
  * image or video. Calls `onSelect(path)` with the chosen file.
  */
-export default function AssetPickerDialog({ type, currentValue, onSelect, onClose }) {
-  const pickerType = type === "video" ? "video" : "image";
-  const [items, setItems] = useState(null);
-  const [status, setStatus] = useState("Loading assets...");
-  const [uploadsOnly, setUploadsOnly] = useState(false);
-  const [busy, setBusy] = useState(false);
-
-  const refresh = useCallback(async () => {
-    setItems(null);
-    setStatus("Loading latest assets...");
-    try {
-      const assets = await fetchAssets();
-      setItems(pickerType === "video" ? assets.videos || [] : assets.images || []);
-      setStatus("");
-    } catch (error) {
-      setStatus(`Could not load assets. ${error.message || ""}`);
-    }
-  }, [pickerType]);
-
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
-
-  useEffect(() => {
-    const onKey = (event) => event.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
-  async function run(action, failurePrefix) {
-    setBusy(true);
-    try {
-      await action();
-    } catch (error) {
-      setItems(null);
-      setStatus(`${failurePrefix} ${error.message || ""}`);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const protect = (path, protectedValue) =>
-    run(async () => {
-      await setAssetProtection(path, protectedValue);
-      await refresh();
-    }, "Protection update failed.");
-
-  const remove = (path) => {
-    if (!window.confirm("Delete this media file? This cannot be undone.")) return;
-    void run(async () => {
-      await deleteAsset(path);
-      if (currentValue === path) onSelect("", { keepOpen: true });
-      await refresh();
-    }, "Delete failed.");
-  };
+export default function AssetPickerDialog({ type: requestedType, currentValue, onSelect, onClose }) {
+  const type = requestedType === "video" ? "video" : "image";
+  const library = useMediaLibrary(type);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [pageIndex, setPageIndex] = useState(0);
+  const matching = filterMedia(library.files, query, filter);
+  const page = pageWindow(matching, pageIndex);
 
   async function upload(event) {
     const input = event.currentTarget;
     const file = input.files?.[0];
     if (!file) return;
-    setItems(null);
-    setStatus(`Uploading ${file.name}...`);
-    try {
-      const payload = await uploadAsset(file, pickerType);
-      onSelect(payload.path);
-    } catch (error) {
-      setStatus(`Upload failed. ${error.message || ""}`);
-      input.value = "";
-    }
+    const path = await library.upload(file);
+    input.value = "";
+    if (path) onSelect(path);
   }
 
-  const editableCount = items?.filter((item) => !item.protected).length || 0;
-  const visible = uploadsOnly ? items?.filter((item) => !item.protected) : items;
-  const label = pickerType === "video" ? "video" : "image";
+  async function remove(path) {
+    if ((await library.remove(path)) && currentValue === path) onSelect("", { keepOpen: true });
+  }
 
-  return createPortal(
-    <div className="asset-picker" onClick={(event) => event.target === event.currentTarget && onClose()}>
-      <div className="asset-picker__dialog" role="dialog" aria-modal="true" aria-label={`Select ${pickerType}`}>
+  return (
+    <ModalDialog aria-label={`Select ${type}`} className="asset-picker asset-picker--modal" onClose={onClose}>
+      <div className="asset-picker__dialog">
         <div className="asset-picker__header">
           <div>
-            <strong>Select {label}</strong>
-            <span>
-              Choose an existing file. Files used by website JSON are Protected Asset by default and cannot be
-              unprotected.
-            </span>
+            <strong>Choose your {type}</strong>
+            <span>Search your library or upload a new file.</span>
           </div>
           <div className="asset-picker__actions">
             <label className="asset-picker__upload">
-              Upload {label}
+              {library.busy && library.loaded ? "Working…" : `Upload ${type}`}
               <input
-                accept={pickerType === "video" ? ".mp4,.webm,.mov,.m4v,video/*" : ".jpg,.jpeg,.png,.webp,.svg,image/*"}
-                data-asset-upload
+                accept={type === "video" ? ".mp4,.webm,.mov,.m4v,video/*" : ".jpg,.jpeg,.png,.webp,.svg,image/*"}
+                data-asset-upload=""
+                disabled={library.busy}
                 onChange={upload}
                 type="file"
               />
             </label>
-            <button className="asset-picker__refresh" onClick={() => void refresh()} type="button">
+            <button className="asset-picker__refresh" onClick={library.refresh} type="button">
               Refresh
             </button>
-            <button aria-label="Close asset picker" className="asset-picker__close" onClick={onClose} type="button">
+            <button className="asset-picker__close" onClick={onClose} type="button">
               Close
             </button>
           </div>
         </div>
-        <div className="asset-picker__content">
-          {!items ? (
-            <p className="asset-picker__status">{status}</p>
-          ) : (
+        <div className="asset-picker__filters">
+          <label>
+            Find a file
+            <input
+              data-autofocus=""
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setPageIndex(0);
+              }}
+              // Enter must not submit the form this dialog belongs to.
+              onKeyDown={(event) => event.key === "Enter" && event.preventDefault()}
+              placeholder="Search by file name"
+              type="search"
+              value={query}
+            />
+          </label>
+          <label>
+            Show
+            <select
+              onChange={(event) => {
+                setFilter(event.target.value);
+                setPageIndex(0);
+              }}
+              value={filter}
+            >
+              <option value="all">All files</option>
+              <option value="upload">Uploaded files</option>
+              <option value="unprotected">Unprotected files</option>
+            </select>
+          </label>
+        </div>
+        <div aria-live="polite" className="asset-picker__content">
+          {library.error && <p className="asset-picker__status">{library.error}</p>}
+          {!library.loaded && !library.error && <p>Loading library…</p>}
+          {library.loaded && (
             <>
-              <div className="asset-picker__toolbar">
-                <button
-                  className={`asset-picker__toggle${uploadsOnly ? " is-active" : ""}`}
-                  data-uploads-toggle
-                  onClick={() => setUploadsOnly((value) => !value)}
-                  type="button"
-                >
-                  {uploadsOnly ? "Show all assets" : `Show unprotected only (${editableCount})`}
-                </button>
-                <p className="asset-picker__hint">
-                  {visible.length
-                    ? "Images used by the website are protected. Unused files can be protected for future reuse or deleted."
-                    : "Protected Asset means the file is used by the website and cannot be removed."}
-                </p>
+              <p className="asset-picker__status">
+                {matching.length} matching {type}
+                {matching.length === 1 ? "" : "s"} · {library.files.length} in your library
+              </p>
+              {!matching.length && <p>No matching files. Try another name or filter.</p>}
+              <div className="asset-picker__grid">
+                {page.items.map((asset) => (
+                  <div className="asset-picker__item" key={asset.path}>
+                    <button
+                      className={`asset-picker__select${currentValue === asset.path ? " is-selected" : ""}`}
+                      onClick={() => onSelect(asset.path)}
+                      type="button"
+                    >
+                      <span className="asset-picker__preview">
+                        {type === "video" ? <video muted preload="metadata" src={asset.path} /> : <img alt="" loading="lazy" src={asset.path} />}
+                      </span>
+                      <span className="asset-picker__name">{asset.name}</span>
+                    </button>
+                    <details className="asset-picker-file-options">
+                      <summary>File options</summary>
+                      <AssetProtection asset={asset} busy={library.busy} onDelete={remove} onProtect={library.protect} />
+                    </details>
+                  </div>
+                ))}
               </div>
-              {visible.length === 0 ? (
-                <p className="asset-picker__status">
-                  No {uploadsOnly ? "unprotected " : ""}
-                  {pickerType}s found.
-                </p>
-              ) : (
-                <div className="asset-picker__grid">
-                  {visible.map((item) => (
-                    <div className="asset-picker__item" key={item.path}>
-                      <button className="asset-picker__select" onClick={() => onSelect(item.path)} type="button">
-                        <span className="asset-picker__preview">
-                          {pickerType === "video" ? (
-                            <video muted preload="metadata" src={item.path} />
-                          ) : (
-                            <img src={item.path} alt="" />
-                          )}
-                        </span>
-                        <span className="asset-picker__name">{item.name}</span>
-                        <span className="asset-picker__path">{item.path}</span>
-                      </button>
-                      <ProtectionActions busy={busy} item={item} onDelete={remove} onProtect={protect} />
-                    </div>
-                  ))}
-                </div>
-              )}
+              {matching.length > 0 && <MediaPager onChange={setPageIndex} page={page} total={matching.length} />}
             </>
           )}
         </div>
       </div>
-    </div>,
-    document.body,
+    </ModalDialog>
   );
 }

@@ -18,6 +18,7 @@ import {
   TeamSetupDialog,
 } from "./MeetingDialogs.jsx";
 import MeetingOverviewDialog from "./MeetingOverviewDialog.jsx";
+import ParticipationDialog from "./ParticipationDialog.jsx";
 import { ApprovalDialog, AuditDialog, DeclineAccountDialog, MemberDialog, RolesDialog } from "./PeopleDialogs.jsx";
 import QuickVolunteerDialog from "./QuickVolunteerDialog.jsx";
 
@@ -47,6 +48,7 @@ const PLANNER_DIALOGS = {
   member: MemberDialog,
   "approve-account": ApprovalDialog,
   "decline-account": DeclineAccountDialog,
+  participation: ParticipationDialog,
   roles: RolesDialog,
   audit: AuditDialog,
   password: PasswordDialog,

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTeamSession } from "../context/teamSessionContext.js";
 import { landing, signOut } from "../lib/teamAuth.js";
-import { monday, today } from "../lib/planner/format.js";
+import { addDays, monday, today } from "../lib/planner/format.js";
 import {
   branchColourMap,
   createPlannerModel,
@@ -38,6 +39,7 @@ function savedMessage(body, returnTo, accountEmailWarning) {
  * volunteer.
  */
 export function usePlannerController({ usersPage = false }) {
+  const { refresh: refreshTeamSession } = useTeamSession();
   const [screen, setScreen] = useState({ name: "loading" });
   const [data, setDataState] = useState(null);
   const [branchConfig, setBranchConfig] = useState(null);
@@ -46,6 +48,7 @@ export function usePlannerController({ usersPage = false }) {
     kind: "service",
     branch: "Main Church",
     team: "",
+    focus: "all",
     weekStart: monday(today()),
     viewedMemberId: null,
   });
@@ -299,7 +302,7 @@ export function usePlannerController({ usersPage = false }) {
       drafts: draftsRef,
       captureRef,
       setTab(tab) {
-        setView(tab === "my-week" ? { tab, viewedMemberId: null } : { tab });
+        setView({ tab, focus: "all", ...(tab === "my-week" ? { viewedMemberId: null } : {}) });
       },
       setTeamTab: (kind) => setView({ tab: "settings", kind }),
       openLane(sessionId, kind) {
@@ -309,6 +312,19 @@ export function usePlannerController({ usersPage = false }) {
       goToLanding() {
         closeDialog();
         setView(landingView(dataRef.current?.actor));
+      },
+      setFocus: (focus) => setView({ focus }),
+      async openParticipation() {
+        const { kind } = resolveView({ ...viewRef.current, actor: dataRef.current.actor, usersPage });
+        const { branch, team } = viewRef.current;
+        const start = addDays(today(), -84);
+        const end = addDays(today(), 28);
+        try {
+          const report = await plannerApi("/report?" + new URLSearchParams({ kind, start, end, branch, team }));
+          openDialog("participation", { initialReport: report });
+        } catch (error) {
+          showMessage(error.message, true);
+        }
       },
       setFilter: (key, value) => setView({ [key]: value }),
       viewMember: (viewedMemberId) => setView({ viewedMemberId: viewedMemberId || null }),
@@ -330,6 +346,7 @@ export function usePlannerController({ usersPage = false }) {
         const generation = generationRef.current;
         await plannerApi("/login", credentials);
         const signedIn = await plannerApi("/session");
+        void refreshTeamSession();
         if (!signedIn.actor)
           throw new Error(
             "Sign-in succeeded, but your browser did not retain the session. Open the private test site in its own browser tab and try again.",

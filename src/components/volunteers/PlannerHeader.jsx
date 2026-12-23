@@ -25,12 +25,11 @@ export function LandingNavigation({ actor = null, onLanding }) {
       >
         ← {home.label}
       </a>
-      {actor && <a href="#/home">Website home</a>}
     </nav>
   );
 }
 
-function AccountMenu() {
+function AccountMenu({ usersPage }) {
   const { model, actions } = usePlanner();
   return (
     <details className="wp-menu">
@@ -46,11 +45,8 @@ function AccountMenu() {
             </Btn>
           </>
         ) : (
-          <a href="#/lpcadmin">Website admin</a>
+          !usersPage && <a href="#/lpcadmin">Website admin</a>
         )}
-        <Btn onClick={actions.logout} secondary>
-          Sign in as another account
-        </Btn>
         <Btn onClick={actions.reload} secondary>
           Refresh
         </Btn>
@@ -66,9 +62,6 @@ function CoordinatorMenu() {
     <details className="wp-menu">
       <summary>Coordinator settings</summary>
       <div>
-        <Btn onClick={() => actions.setTab("meetings")} secondary>
-          Church meetings
-        </Btn>
         {actor.admin && (
           <Btn onClick={() => actions.setTab("members")} secondary>
             Members &amp; skills
@@ -95,7 +88,6 @@ export default function PlannerHeader({ usersPage }) {
   const pending = state.pendingAccounts?.length || 0;
   return (
     <>
-      <LandingNavigation actor={actor} onLanding={actions.goToLanding} />
       <header className="wp-heading">
         <div>
           <p className="vs-eyebrow">London Pentecostal Church</p>
@@ -107,9 +99,11 @@ export default function PlannerHeader({ usersPage }) {
           </p>
         </div>
         <div className="wp-account">
-          <span>
-            {actor.name}
-            <small className="wp-account-role">{model.accessRole()}</small>
+          <span aria-label="Signed-in account" className="wp-account-identity" role="group">
+            <strong className="wp-account-name">{actor.name}</strong>
+            <small className="wp-account-role">
+              <b>Role:</b> {model.accessRole()}
+            </small>
           </span>
           <Btn onClick={actions.logout} secondary>
             Sign out
@@ -122,7 +116,7 @@ export default function PlannerHeader({ usersPage }) {
               {"Updates" + (unread ? ` (${unread})` : "")}
             </Btn>
           )}
-          <AccountMenu />
+          <AccountMenu usersPage={usersPage} />
           {model.isCoordinator() && !usersPage && <CoordinatorMenu />}
         </div>
       </header>
