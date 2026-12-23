@@ -1,7 +1,12 @@
 import { useState } from "react";
 import { sendContactMessage } from "../../services/api.js";
 
-/** Sends a message to the church office. The hidden "website" field traps bots. */
+const TOPICS = ["A question", "Prayer request", "Planning a visit"];
+
+/**
+ * Sends a message to the church office. The chosen topic becomes the first
+ * line of the message. The hidden "website" field traps bots.
+ */
 export default function ContactForm() {
   const [status, setStatus] = useState("");
   const [sending, setSending] = useState(false);
@@ -12,7 +17,8 @@ export default function ContactForm() {
     setSending(true);
     setStatus("Sending your message…");
     try {
-      await sendContactMessage(Object.fromEntries(new FormData(form)));
+      const { topic, message, ...sender } = Object.fromEntries(new FormData(form));
+      await sendContactMessage({ ...sender, message: `${topic}\n\n${message}` });
       form.reset();
       setStatus("Your message has been sent to the church office.");
     } catch (error) {
@@ -24,17 +30,26 @@ export default function ContactForm() {
 
   return (
     <form className="contact-form" onSubmit={submit}>
+      <fieldset className="contact-topics">
+        <legend>What is it about?</legend>
+        {TOPICS.map((topic, index) => (
+          <label key={topic}>
+            <input defaultChecked={index === 0} name="topic" type="radio" value={topic} />
+            <span>{topic}</span>
+          </label>
+        ))}
+      </fieldset>
       <label>
         Name
-        <input maxLength={150} name="name" placeholder="Your name" required type="text" />
+        <input autoComplete="name" maxLength={150} name="name" placeholder="Your name" required type="text" />
       </label>
       <label>
         Email
-        <input maxLength={254} name="email" placeholder="Your email" required type="email" />
+        <input autoComplete="email" maxLength={254} name="email" placeholder="Your email" required type="email" />
       </label>
       <label>
         Message
-        <textarea maxLength={10000} name="message" placeholder="How can we help?" required />
+        <textarea maxLength={9900} name="message" placeholder="How can we help?" required />
       </label>
       <label hidden>
         Website

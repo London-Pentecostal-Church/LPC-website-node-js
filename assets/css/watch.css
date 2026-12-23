@@ -1,0 +1,273 @@
+/* Watch page: one screen, with a branch picker beside it. */
+.subhero:has(+ .watch-hub-section) .subhero__media {
+  height: auto;
+  aspect-ratio: 3 / 2;
+}
+.section.watch-hub-section {
+  padding-block: clamp(40px, 5vw, 72px);
+}
+.watch-title,
+.watch-thought h2 {
+  margin: 0;
+  color: var(--text-900);
+  font-size: clamp(2.2rem, 4.6vw, 4rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.14;
+  text-wrap: balance;
+}
+.watch-title mark {
+  padding: 0 0.16em 0.06em;
+  border-radius: 0.26em;
+  background: var(--gold-500);
+  color: inherit;
+}
+.watch-stage {
+  display: grid;
+  grid-template-columns: minmax(250px, 3fr) minmax(0, 9fr);
+  gap: clamp(20px, 2.4vw, 36px);
+  margin-top: clamp(28px, 3vw, 44px);
+  padding: clamp(20px, 2.4vw, 36px);
+  border-radius: 36px;
+  background: var(--navy-900);
+  color: #fff;
+}
+
+/* Branch picker */
+.watch-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.watch-picker button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 76px;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 20px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+.watch-picker button:hover {
+  background: rgb(255 255 255 / 10%);
+}
+.watch-picker button[aria-pressed="true"] {
+  background: var(--gold-500);
+  color: var(--text-900);
+}
+.watch-picker button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+.watch-picker__logo {
+  display: grid;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #fff;
+  place-items: center;
+}
+.watch-picker__logo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.watch-picker strong,
+.watch-picker small {
+  display: block;
+}
+.watch-picker strong {
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.watch-picker small {
+  margin-top: 2px;
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+/* Screen */
+.watch-screen {
+  min-width: 0;
+}
+.watch-screen .youtube-preview,
+.watch-screen .watch-collection__empty {
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 24px;
+  box-shadow: none;
+}
+.watch-screen .youtube-preview::after {
+  display: none;
+}
+.watch-screen .watch-collection__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  background: linear-gradient(145deg, var(--theme-dark), var(--theme-primary));
+  color: #fff;
+  text-align: center;
+}
+.watch-screen .watch-collection__empty h3 {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(1.6rem, 3.4vw, 2.8rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+.watch-screen .watch-collection__empty p {
+  max-width: 34ch;
+  margin: 0;
+  color: #fff;
+  font-size: 1.05rem;
+  line-height: 1.6;
+}
+.watch-details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 28px;
+  padding-top: 24px;
+}
+.watch-details h3 {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(1.4rem, 2vw, 1.8rem);
+  font-weight: 750;
+  letter-spacing: -0.03em;
+}
+.watch-details__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.watch-socials {
+  display: flex;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  gap: 4px 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.watch-socials a {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: #fff;
+  font-weight: 600;
+}
+.watch-socials a:hover {
+  color: var(--gold-400);
+}
+
+/* Pastor's thought */
+.section.watch-thought {
+  padding-block: clamp(32px, 4vw, 64px) clamp(56px, 6vw, 96px);
+}
+.watch-thought__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: clamp(28px, 6vw, 96px);
+  align-items: start;
+}
+.watch-thought h2 {
+  font-size: clamp(2.1rem, 3.8vw, 3.4rem);
+}
+.watch-thought__kicker {
+  display: inline-block;
+  margin: 0 0 20px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--gold-500);
+  color: var(--text-900);
+  font-weight: 700;
+}
+.watch-thought__body p {
+  max-width: 60ch;
+  margin: 0 0 1.3em;
+  color: var(--text-900);
+  font-size: clamp(1.1rem, 1.5vw, 1.3rem);
+  line-height: 1.7;
+  white-space: pre-line;
+}
+.watch-thought__body .watch-thought__meta {
+  margin-bottom: 24px;
+  color: var(--text-700);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+@media (max-width: 960px) {
+  .watch-stage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .watch-picker {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .watch-stage {
+    width: calc(100% + 24px);
+    margin-inline: -12px;
+    padding: 14px;
+    border-radius: 28px;
+  }
+  .watch-picker {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .watch-picker button {
+    gap: 10px;
+    min-height: 64px;
+    padding: 8px 10px;
+  }
+  .watch-picker__logo {
+    width: 36px;
+    height: 36px;
+  }
+  .watch-picker strong {
+    font-size: 0.95rem;
+  }
+  .watch-picker small {
+    font-size: 0.8rem;
+  }
+  .watch-screen .youtube-preview,
+  .watch-screen .watch-collection__empty {
+    border-radius: 18px;
+  }
+  .watch-details {
+    padding: 20px 8px 4px;
+  }
+  .watch-thought__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .watch-picker button {
+    transition: none;
+  }
+}

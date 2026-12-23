@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router";
 import { useSiteData } from "../../hooks/useSiteData.js";
 import { collectionThemeStyle, getBranchMedia, youtubeVideoId } from "../../lib/branches.js";
@@ -42,69 +43,80 @@ function BranchPlayer({ label, source }) {
   );
 }
 
-function WatchRow({ branch, branchCards }) {
-  const label = branch.churchName;
-  const source = getBranchMedia(branch);
-  const branchHref = `/branches/${branch.slug}`;
+const hasVideo = (source) => Boolean(source.youtubeUrl || youtubeVideoId(source.videoUrl));
+
+function BranchPicker({ branches, selected, onSelect }) {
   return (
-    <article className="watch-row" style={collectionThemeStyle(branch.slug, branchCards)}>
-      <div className="watch-collection">
-        <div className="watch-collection__meta">
-          <p className="section-label">{label}</p>
-          <h3>{source.watchTitle}</h3>
-        </div>
-        <BranchPlayer label={label} source={source} />
-        <div className="watch-collection__actions">
-          {source.youtubeUrl && (
-            <a className="btn btn--gold" href={source.youtubeUrl} rel="noopener" target="_blank">
-              Open YouTube channel
-            </a>
-          )}
-          {source.videoUrl && (
-            <a className="btn btn--outline" href={source.videoUrl} rel="noopener" target="_blank">
-              Open video
-            </a>
-          )}
-          <Link className="btn btn--outline" to={branchHref}>
-            Branch Page
-          </Link>
-        </div>
-      </div>
-      <aside className="watch-row__follow">
-        <h3>Follow {label}</h3>
-        <div className="watch-follow-grid">
-          {source.socials.map(([name, url, description]) => (
-            <a className={`social-card social-card--${name.toLowerCase()}`} href={url} key={name} rel="noopener" target="_blank">
-              <span className="social-card__icon">
-                <SocialIcon name={name} />
-              </span>
-              <strong>{name}</strong>
-              <span>{description}</span>
-            </a>
-          ))}
-          {source.socials.length === 0 && (
-            <>
-              <p>Contact this branch for updates.</p>
-              <Link to={branchHref}>View branch details</Link>
-            </>
-          )}
-        </div>
-      </aside>
-    </article>
+    <ul className="watch-picker">
+      {branches.map((branch) => (
+        <li key={branch.slug}>
+          <button aria-pressed={branch.slug === selected} onClick={() => onSelect(branch.slug)} type="button">
+            <span className="watch-picker__logo">{branch.logo && <img src={branch.logo} alt="" />}</span>
+            <span>
+              <strong>{branch.name}</strong>
+              <small>{hasVideo(getBranchMedia(branch)) ? "Latest service" : "Coming soon"}</small>
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
-/** One row per branch with its latest service and social links. */
+function BranchDetails({ branch, source }) {
+  return (
+    <div className="watch-details">
+      <h3>{branch.churchName}</h3>
+      <div className="watch-details__actions">
+        {source.youtubeUrl && (
+          <a className="btn btn--gold" href={source.youtubeUrl} rel="noopener" target="_blank">
+            Open YouTube channel
+          </a>
+        )}
+        {source.videoUrl && (
+          <a className="btn btn--light" href={source.videoUrl} rel="noopener" target="_blank">
+            Open video
+          </a>
+        )}
+        <Link className="btn btn--light" to={`/branches/${branch.slug}`}>
+          Branch Page
+        </Link>
+      </div>
+      {source.socials.length > 0 && (
+        <ul className="watch-socials" aria-label={`Follow ${branch.churchName}`}>
+          {source.socials.map(([name, url]) => (
+            <li key={name}>
+              <a href={url} rel="noopener" target="_blank">
+                <SocialIcon name={name} />
+                {name}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** One player for every branch: pick a branch to see its latest service. */
 export default function WatchHub() {
   const { branchCards } = useSiteData();
+  const [selected, setSelected] = useState(null);
+  const branch = branchCards.find((item) => item.slug === selected) || branchCards[0];
+  if (!branch) return null;
+  const source = getBranchMedia(branch);
   return (
-    <section className="section section--watch-hub">
-      <div className="container watch-hub">
-        <h2 className="section-title">Choose a branch to watch</h2>
-        <div className="watch-hub__rows">
-          {branchCards.map((branch) => (
-            <WatchRow branch={branch} branchCards={branchCards} key={branch.slug} />
-          ))}
+    <section className="section watch-hub-section" aria-labelledby="watch-hub-title">
+      <div className="container">
+        <h2 className="watch-title watch-reveal" id="watch-hub-title">
+          Choose a branch to <mark>watch</mark>
+        </h2>
+        <div className="watch-stage watch-reveal" style={collectionThemeStyle(branch.slug, branchCards)}>
+          <BranchPicker branches={branchCards} onSelect={setSelected} selected={branch.slug} />
+          <div className="watch-screen">
+            <BranchPlayer key={branch.slug} label={branch.churchName} source={source} />
+            <BranchDetails branch={branch} source={source} />
+          </div>
         </div>
       </div>
     </section>

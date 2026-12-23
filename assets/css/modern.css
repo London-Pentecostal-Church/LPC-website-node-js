@@ -1751,6 +1751,31 @@ body:has(.hero) .hero__media::before {
   gap: 20px;
   align-items: stretch;
 }
+.photo-credits {
+  max-width: 760px;
+  color: var(--text-700);
+  line-height: 1.7;
+}
+.photo-credits ul {
+  margin: 24px 0;
+  padding-left: 20px;
+}
+.photo-credits a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.footer__bottom {
+  flex-wrap: wrap;
+  gap: 10px 24px;
+}
+.footer__bottom-links {
+  display: flex;
+  gap: 24px;
+  white-space: nowrap;
+}
+.footer__bottom-links a {
+  color: #a9b6c2;
+}
 .section--branches .branch-grid .branch-card,
 .section--branches .branch-grid .branch-card:nth-child(even),
 .section--branches .branch-grid .branch-card:last-child {
@@ -1773,12 +1798,28 @@ body:has(.hero) .hero__media::before {
 }
 .section--branches .branch-grid .branch-card .branch-card__photo {
   width: 100%;
-  height: 160px;
+  height: auto;
   min-height: 160px;
+  max-height: 300px;
+  aspect-ratio: 3 / 2;
   grid-column: auto;
   grid-row: auto;
   margin: 0;
   border-radius: 0;
+}
+.section--branches .branch-grid .branch-card .branch-card__photo {
+  position: relative;
+  overflow: hidden;
+}
+/* Slight navy overlay with a hint of the branch colour. */
+.section--branches .branch-grid .branch-card .branch-card__photo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgb(7 27 46 / 10%), rgb(7 27 46 / 38%)),
+    color-mix(in srgb, var(--branch-color, #071b2e) 14%, transparent);
 }
 .section--branches .branch-grid .branch-card .branch-card__photo img {
   width: 100%;

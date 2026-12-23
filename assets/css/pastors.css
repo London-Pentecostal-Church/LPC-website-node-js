@@ -1,0 +1,180 @@
+/* Our Ministers page */
+/* The banner art carries its own frames on navy, so the outer frame stays invisible. */
+.subhero:has(+ .pastors) .subhero__media {
+  height: auto;
+  aspect-ratio: 3 / 2;
+  border-radius: 0;
+  outline: 0;
+}
+
+/* Senior pastor: the panel matches the portrait's backdrop, so the photo has no edge. */
+.section.pastors-lead {
+  padding-block: clamp(40px, 5vw, 72px) clamp(40px, 5vw, 72px);
+}
+.pastors-lead__panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  overflow: hidden;
+  border-radius: 32px 160px 32px 32px;
+  background: #c5d7ee;
+}
+.pastors-lead__copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  padding: clamp(32px, 5vw, 80px);
+  padding-right: 0;
+}
+.pastors-lead h2 {
+  margin: 0;
+  color: var(--text-900);
+  font-size: clamp(3.2rem, 8vw, 7.2rem);
+  font-weight: 800;
+  letter-spacing: -0.055em;
+  line-height: 0.98;
+}
+.pastors-lead__role {
+  margin: 24px 0 32px;
+  color: var(--text-900);
+  font-size: clamp(1.1rem, 1.6vw, 1.35rem);
+  font-weight: 600;
+  line-height: 1.5;
+}
+.pastors-lead__panel > img {
+  display: block;
+  align-self: end;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  /* Soften the faint tone change where the photo meets the panel. */
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 3%);
+  mask-image: linear-gradient(90deg, transparent, #000 3%);
+}
+
+/* Team */
+.section.pastors-team {
+  padding-block: clamp(32px, 4vw, 56px) clamp(48px, 6vw, 88px);
+}
+.pastors-team__title {
+  max-width: 15em;
+  margin: 0;
+  color: var(--text-900);
+  font-size: clamp(2.2rem, 4.6vw, 4rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.16;
+  text-wrap: balance;
+}
+.pastors-team__title mark {
+  padding: 0 0.16em 0.06em;
+  border-radius: 0.26em;
+  background: var(--gold-500);
+  color: inherit;
+}
+.pastors-team__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(36px, 4vw, 56px) clamp(16px, 2vw, 28px);
+  margin: clamp(32px, 4vw, 56px) 0 0;
+  padding: 0 0 72px;
+  list-style: none;
+}
+/* The middle column sits lower, giving the wall a gentle rhythm. */
+.pastors-card:nth-child(3n + 2) {
+  position: relative;
+  top: 72px;
+}
+.pastors-card__photo {
+  overflow: hidden;
+  border-radius: 28px;
+  background: #c5d7ee;
+}
+.pastors-card:nth-child(3n + 2) .pastors-card__photo {
+  border-radius: 28px 28px 110px 28px;
+}
+.pastors-card:nth-child(3n + 1) .pastors-card__photo {
+  border-radius: 110px 28px 28px 28px;
+}
+.pastors-card:nth-child(3n) .pastors-card__photo {
+  border-radius: 28px 110px 28px 28px;
+}
+.pastors-card__photo img,
+.pastors-card__photo .pastor-photo-empty {
+  display: grid;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+  object-position: 50% 30%;
+  place-items: center;
+}
+.pastors-card h3 {
+  margin: 20px 0 0;
+  color: var(--text-900);
+  font-size: clamp(1.3rem, 2vw, 1.75rem);
+  font-weight: 750;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+.pastors-card p {
+  margin: 6px 0 0;
+  color: var(--text-700);
+  font-size: 1.05rem;
+  line-height: 1.5;
+}
+.pastors-card a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--text-900);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--gold-500);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 6px;
+}
+.section.pastors-next {
+  padding-block: 0 clamp(24px, 3vw, 40px);
+}
+.pastors-next .ministries__cta {
+  margin-top: 0;
+}
+
+@media (max-width: 760px) {
+  .pastors-lead__panel {
+    grid-template-columns: minmax(0, 1fr);
+    border-radius: 28px 96px 28px 28px;
+  }
+  .pastors-lead__copy {
+    padding: 36px 28px 0;
+  }
+  .pastors-lead__role {
+    margin: 16px 0 20px;
+  }
+  .pastors-lead__panel > img {
+    -webkit-mask-image: linear-gradient(transparent, #000 9%);
+    mask-image: linear-gradient(transparent, #000 9%);
+  }
+  .pastors-card__photo img,
+  .pastors-card__photo .pastor-photo-empty {
+    aspect-ratio: 5 / 6;
+  }
+  .pastors-team__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-bottom: 40px;
+  }
+  .pastors-card:nth-child(n) {
+    position: static;
+  }
+  .pastors-card:nth-child(even) {
+    position: relative;
+    top: 40px;
+  }
+  .pastors-card:nth-child(odd) .pastors-card__photo {
+    border-radius: 64px 20px 20px 20px;
+  }
+  .pastors-card:nth-child(even) .pastors-card__photo {
+    border-radius: 20px 20px 64px 20px;
+  }
+}

@@ -2703,6 +2703,11 @@ textarea {
   color: var(--navy-900);
 }
 
+/* display: grid above would otherwise show the hidden spam trap. */
+.contact-form label[hidden] {
+  display: none;
+}
+
 .contact-form input,
 .contact-form textarea {
   width: 100%;

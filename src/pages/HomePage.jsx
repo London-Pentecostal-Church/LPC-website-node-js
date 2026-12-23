@@ -60,7 +60,7 @@ function LeadershipSection() {
             </Link>
           </div>
           <div className="welcome-banner__media">
-            <PageImage src="./assets/images/derived/welcome-crowd.jpg" alt="Church fellowship" />
+            <PageImage src="./assets/images/derived/welcome-congregation.jpg" alt="The LPC church family gathered together outdoors" />
           </div>
         </div>
       </div>

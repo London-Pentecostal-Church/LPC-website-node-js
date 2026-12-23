@@ -1,0 +1,203 @@
+/* Branch cards: a photo mosaic led by the first branch (the mother church). */
+.branch-mosaic {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 300px;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.branch-tile {
+  min-width: 0;
+}
+.branch-tile:first-child {
+  grid-column: span 2;
+  grid-row: span 2;
+}
+.branch-tile > a {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 24px;
+  overflow: hidden;
+  border-radius: 28px;
+  background: color-mix(in srgb, var(--branch-color) 45%, #071b2e);
+  color: #fff;
+}
+.branch-tile:first-child > a {
+  padding: clamp(24px, 3vw, 40px);
+  border-top-left-radius: 120px;
+}
+.branch-tile > a:focus-visible {
+  outline: 4px solid var(--gold-500);
+  outline-offset: 3px;
+}
+/* The shade that keeps the name readable, tinted with the branch colour. */
+.branch-tile > a::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--branch-color) 38%, #04111f) 4%,
+    color-mix(in srgb, var(--branch-color) 38%, rgb(4 17 31 / 80%)) 30%,
+    rgb(4 17 31 / 12%) 72%
+  );
+}
+.branch-tile__photo {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.branch-tile__logo {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #fff;
+  object-fit: contain;
+}
+.branch-tile:first-child .branch-tile__logo {
+  top: 28px;
+  right: 28px;
+  width: 84px;
+  height: 84px;
+}
+.branch-tile__text {
+  min-width: 0;
+}
+.branch-tile h3 {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(1.5rem, 2.1vw, 1.9rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+}
+.branch-tile:first-child h3 {
+  font-size: clamp(2.4rem, 5vw, 4.4rem);
+  letter-spacing: -0.05em;
+  line-height: 1.02;
+}
+.branch-tile p {
+  margin: 6px 0 0;
+  color: #fff;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+.branch-tile:first-child p {
+  margin-top: 10px;
+  font-size: 1.2rem;
+}
+.branch-tile__go {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--text-900);
+  font-weight: 700;
+  transition: background-color 0.25s ease;
+}
+/* Only the lead card has room for the words; elsewhere they stay for screen readers. */
+.branch-tile:not(:first-child) .branch-tile__go span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.branch-tile:first-child .branch-tile__go {
+  height: 54px;
+  padding: 0 24px;
+  background: var(--gold-500);
+}
+.branch-tile__go svg {
+  transition: transform 0.25s ease;
+}
+.branch-tile > a:is(:hover, :focus-visible) .branch-tile__photo {
+  transform: scale(1.06);
+}
+.branch-tile > a:is(:hover, :focus-visible) .branch-tile__go {
+  background: var(--gold-500);
+}
+.branch-tile > a:is(:hover, :focus-visible) .branch-tile__go svg {
+  transform: translateX(4px);
+}
+
+@media (max-width: 1000px) {
+  .branch-mosaic {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: 380px;
+    grid-auto-rows: 250px;
+  }
+  .branch-tile:first-child {
+    grid-row: span 1;
+  }
+  /* The lead card fills a row, so an even total would leave one card alone. */
+  .branch-tile:last-child:nth-child(even) {
+    grid-column: span 2;
+  }
+}
+@media (max-width: 600px) {
+  .branch-mosaic {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 340px;
+    grid-auto-rows: 190px;
+    gap: 12px;
+  }
+  .branch-tile:first-child,
+  .branch-tile:last-child:nth-child(even) {
+    grid-column: auto;
+  }
+  .branch-tile > a {
+    padding: 20px;
+    border-radius: 24px;
+  }
+  .branch-tile:first-child > a {
+    border-top-left-radius: 80px;
+  }
+  .branch-tile:first-child .branch-tile__go {
+    width: 54px;
+    padding: 0;
+  }
+  .branch-tile:first-child .branch-tile__go span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .branch-tile:first-child .branch-tile__logo {
+    top: 20px;
+    right: 20px;
+    width: 68px;
+    height: 68px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .branch-tile * {
+    transition: none !important;
+  }
+  .branch-tile > a:is(:hover, :focus-visible) .branch-tile__photo {
+    transform: none;
+  }
+}
