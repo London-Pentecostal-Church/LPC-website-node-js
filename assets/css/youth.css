@@ -1,0 +1,225 @@
+/* Youth page. The palette comes from its illustrations. */
+.youth {
+  --youth-coral: #e98f6f;
+  --youth-sky: #b9d9e4;
+  --youth-sage: #cfe0d0;
+}
+.subhero:has(+ .youth) .subhero__media {
+  height: auto;
+  aspect-ratio: 3 / 2;
+}
+.youth-title {
+  margin: 0;
+  color: var(--text-900);
+  font-size: clamp(2.2rem, 4.2vw, 3.6rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+/* Promise */
+.section.youth-promise {
+  padding-block: clamp(48px, 6vw, 88px) clamp(40px, 5vw, 72px);
+}
+.youth-promise h2 {
+  max-width: 21em;
+  margin: 0;
+  color: var(--text-900);
+  font-size: clamp(2.1rem, 4.7vw, 4.1rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.24;
+}
+.youth-promise mark {
+  padding: 0 0.16em 0.06em;
+  border-radius: 0.26em;
+  background: var(--gold-500);
+  color: inherit;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.youth-promise mark:nth-of-type(2) {
+  background: var(--youth-sky);
+}
+.youth-promise mark:nth-of-type(3) {
+  background: #f3b093;
+}
+.youth-promise p {
+  margin: 28px 0 0;
+  color: var(--text-700);
+  font-size: 1.2rem;
+  line-height: 1.6;
+}
+
+/* What happens */
+.section.youth-gather {
+  padding-block: clamp(32px, 4vw, 56px);
+}
+.youth-bento {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: clamp(28px, 3vw, 44px);
+}
+.youth-friday,
+.youth-tile {
+  overflow: hidden;
+  border-radius: 28px;
+}
+.youth-friday {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  grid-column: span 7;
+  justify-content: space-between;
+  gap: 20px;
+  padding: clamp(92px, 9vw, 128px) clamp(28px, 3.2vw, 48px) clamp(28px, 3.2vw, 44px);
+  background: var(--navy-900);
+  color: #fff;
+}
+.youth-friday > img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max(100%, 560px);
+  max-width: none;
+  height: auto;
+}
+.youth-friday h3 {
+  margin: 0;
+  color: #fff;
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+.youth-friday__time {
+  margin: 0;
+  font-size: clamp(3.6rem, 9vw, 8.2rem);
+  font-weight: 800;
+  letter-spacing: -0.06em;
+  line-height: 1.05;
+}
+.youth-friday__time span {
+  display: block;
+  white-space: nowrap;
+}
+.youth-friday__time span:last-child {
+  color: var(--gold-500);
+}
+.youth-friday__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+.youth-friday__foot p {
+  max-width: 28ch;
+  margin: 0;
+  color: #fff;
+  font-size: 1.1rem;
+  line-height: 1.55;
+}
+.youth-tile {
+  display: flex;
+  flex-direction: column;
+  grid-column: span 5;
+  color: var(--text-900);
+}
+.youth-tile--worship {
+  background: var(--youth-coral);
+}
+.youth-tile--scripture {
+  background: var(--youth-sky);
+}
+.youth-tile--friendship {
+  grid-column: span 7;
+  background: var(--youth-sage);
+}
+.youth-tile h3 {
+  order: -1;
+  margin: 0;
+  padding: 28px 32px 16px;
+  color: inherit;
+  font-size: clamp(1.4rem, 2vw, 1.85rem);
+  font-weight: 750;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+.youth-tile img {
+  display: block;
+  flex: 1;
+  width: 100%;
+  height: 330px;
+  min-height: 0;
+  object-fit: cover;
+  object-position: 50% 100%;
+}
+
+/* Discipleship */
+.section.youth-grow {
+  padding-block: clamp(48px, 6vw, 88px);
+}
+.youth-grow__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: clamp(32px, 6vw, 96px);
+  align-items: center;
+}
+.youth-grow img {
+  display: block;
+  width: 100%;
+  border-radius: 28px 120px 28px 28px;
+}
+.youth-grow ul {
+  margin: clamp(20px, 2.4vw, 36px) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.youth-grow li {
+  padding: clamp(16px, 1.7vw, 24px) 0;
+  border-top: 2px solid var(--navy-900);
+  color: var(--text-900);
+  font-size: clamp(1.4rem, 2.5vw, 2.1rem);
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+.section.youth-next {
+  padding-block: 0 clamp(24px, 3vw, 40px);
+}
+.youth-next .ministries__cta {
+  margin-top: 0;
+}
+
+@media (max-width: 900px) {
+  .youth-tile {
+    grid-column: span 6;
+  }
+  .youth-friday,
+  .youth-tile--friendship {
+    grid-column: 1 / -1;
+  }
+  .youth-tile img {
+    flex: none;
+    height: auto;
+    aspect-ratio: 1.6;
+  }
+  .youth-tile--friendship img {
+    aspect-ratio: 2.4;
+  }
+}
+@media (max-width: 680px) {
+  .youth-tile {
+    grid-column: 1 / -1;
+  }
+  .youth-tile h3 {
+    padding: 24px 24px 12px;
+  }
+  .youth-grow__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .youth-grow img {
+    border-radius: 28px 80px 28px 28px;
+  }
+}

@@ -11,7 +11,7 @@ function Field({ label, name, placeholder, defaultValue }) {
   );
 }
 
-/** Edits the pastor's thought shown in the Watch page hero. */
+/** Edits the pastor's thought shown on the Watch page. */
 export default function PastorThoughtForm() {
   const { pastorThought: thought, savePastorThought } = useSiteData();
   const [status, setStatus] = useState("");

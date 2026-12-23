@@ -131,8 +131,11 @@ export default function Footer() {
           </section>
         </div>
         <div className="footer__bottom">
-          <Link to="/volunteers">Team access</Link>
-          <br />© 2026 London Pentecostal Church | Part of Alpha International Ministries | Charity No : 1126140 | All rights reserved.
+          <span className="footer__bottom-links">
+            <Link to="/volunteers">Team access</Link>
+            <Link to="/photo-credits">Photo credits</Link>
+          </span>
+          <span>© 2026 London Pentecostal Church | Part of Alpha International Ministries | Charity No : 1126140 | All rights reserved.</span>
         </div>
       </div>
     </footer>

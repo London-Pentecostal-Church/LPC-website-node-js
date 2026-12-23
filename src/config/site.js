@@ -70,14 +70,14 @@ export function heroDefault(desktopImage) {
 
 /** Editable page heroes, in the order the admin dashboard lists them. */
 export const PAGE_HERO_DEFAULTS = {
-  "plan-your-visit": heroDefault("./assets/images/derived/plan-visit-hero.jpg"),
-  ministries: heroDefault("./assets/images/derived/branches-hero.jpg"),
-  youth: heroDefault("./assets/images/derived/youth-hero.jpg"),
+  "plan-your-visit": heroDefault("./assets/images/derived/visit-family.jpg"),
+  ministries: heroDefault("./assets/images/ministries/ministries-banner.jpg"),
+  youth: heroDefault("./assets/images/youth/youth-banner.svg"),
   branches: heroDefault("./assets/images/derived/branches-hero.jpg"),
   about: heroDefault("./assets/images/derived/branches-hero.jpg"),
-  pastors: heroDefault("./assets/images/derived/pastors-hero.jpg"),
-  watch: heroDefault("./assets/images/derived/watch-hero.jpg"),
-  contact: heroDefault("./assets/images/derived/contact-hero.jpg"),
+  pastors: heroDefault("./assets/images/pastors/pastors-banner.jpg"),
+  watch: heroDefault("./assets/images/derived/watch-camera.jpg"),
+  contact: heroDefault("./assets/images/derived/contact-reach-out.jpg"),
 };
 
 /** Fallback media channels used when a branch has not saved its own links. */
@@ -155,7 +155,25 @@ export const SEED_PASTOR_CONFIG = {
 export const PAGE_IMAGE_PAGES = ["home", "about", "ministries", "youth", "plan-your-visit", "watch", "contact"];
 
 export const PAGE_IMAGES = {
-  "/home": [{ src: "./assets/images/derived/welcome-crowd.jpg", alt: "Church fellowship" }],
+  "/home": [{ src: "./assets/images/derived/welcome-congregation.jpg", alt: "The LPC church family gathered together outdoors" }],
+  "/about": [
+    { src: "./assets/images/derived/about-listening.jpg", alt: "A full hall listening to the preaching at LPC" },
+    { src: "./assets/images/derived/about-gathering.jpg", alt: "Church members standing together during a service" },
+  ],
+  "/ministries": [
+    { src: "./assets/images/ministries/food-bank-art.svg", alt: "Illustration of three volunteers packing boxes of fresh food" },
+    { src: "./assets/images/ministries/sunday-school-art.svg", alt: "Illustration of a teacher and two children around an open Bible" },
+    { src: "./assets/images/ministries/youth-art.svg", alt: "Illustration of three smiling young friends" },
+    { src: "./assets/images/ministries/women-art.svg", alt: "Illustration of three women sharing coffee around an open Bible" },
+  ],
+  "/contact": [{ src: "./assets/images/derived/contact-building.jpg", alt: "The entrance of the Oasis Centre, a brick building with a blue sign above the door" }],
+  "/plan-your-visit": [{ src: "./assets/images/derived/visit-hall.jpg", alt: "Inside the hall at LPC, with church members gathered at the front" }],
+  "/youth": [
+    { src: "./assets/images/youth/worship.svg", alt: "Illustration of two young people singing together" },
+    { src: "./assets/images/youth/scripture.svg", alt: "Illustration of two young people reading the Bible at a table" },
+    { src: "./assets/images/youth/friendship.svg", alt: "Illustration of four friends laughing together" },
+    { src: "./assets/images/youth/mentoring.svg", alt: "Illustration of a youth leader and a teenager with an open Bible" },
+  ],
 };
 
 export const ASSET_PLACEHOLDERS = {

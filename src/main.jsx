@@ -1,6 +1,14 @@
 // Stylesheets are bundled by Vite.
 import "../assets/css/styles.css";
 import "../assets/css/modern.css";
+import "../assets/css/about.css";
+import "../assets/css/ministries.css";
+import "../assets/css/youth.css";
+import "../assets/css/pastors.css";
+import "../assets/css/watch.css";
+import "../assets/css/contact.css";
+import "../assets/css/visit.css";
+import "../assets/css/branches.css";
 import "../assets/css/volunteers.css";
 
 import { StrictMode } from "react";

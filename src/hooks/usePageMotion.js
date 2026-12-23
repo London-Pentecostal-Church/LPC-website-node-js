@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 
 const REVEAL_TARGETS =
-  ".section-heading, .branch-card, .media-section__header, .media-section__body, .social-card, .team-ribbon, .welcome-banner, .info-card, .content-card, .about-photo";
+  ".section-heading, .branch-tile, .media-section__header, .media-section__body, .social-card, .team-ribbon, .welcome-banner, .info-card, .content-card, .about-reveal, .ministry-reveal, .youth-reveal, .pastors-reveal, .watch-reveal, .contact-reveal, .visit-reveal";
 
 /**
  * Scroll effects for a page: a shadow on the sticky header, a gentle hero

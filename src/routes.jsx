@@ -10,6 +10,7 @@ import MinistriesPage from "./pages/MinistriesPage.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
 import PastorProfilePage from "./pages/PastorProfilePage.jsx";
 import PastorsPage from "./pages/PastorsPage.jsx";
+import PhotoCreditsPage from "./pages/PhotoCreditsPage.jsx";
 import PlanVisitPage from "./pages/PlanVisitPage.jsx";
 import VolunteersPage from "./pages/VolunteersPage.jsx";
 import WatchPage from "./pages/WatchPage.jsx";
@@ -43,6 +44,7 @@ export default function AppRoutes() {
         <Route path="pastors/:pastorId" element={<PastorProfilePage />} />
         <Route path="watch" element={<WatchPage />} />
         <Route path="contact" element={<ContactPage />} />
+        <Route path="photo-credits" element={<PhotoCreditsPage />} />
 
         <Route path="volunteers" element={<VolunteersPage />} />
         <Route path="lpcadmin/volunteers" element={<VolunteersPage />} />

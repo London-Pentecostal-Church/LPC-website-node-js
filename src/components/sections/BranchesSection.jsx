@@ -1,28 +1,35 @@
 import { Link } from "react-router";
+import { BRANCH_CARD_PHOTOS } from "../../config/branchCardPhotos.js";
 import { useSiteData } from "../../hooks/useSiteData.js";
 
-function BranchCard({ branch, image }) {
+/** A full-photo card, shaded in the branch's own colour. The whole card is the link. */
+function BranchTile({ branch, heroImage }) {
+  const photo = BRANCH_CARD_PHOTOS[branch.slug];
+  const image = photo?.src || heroImage;
   return (
-    <article className="branch-card" style={{ "--branch-color": branch.color }}>
-      <div className="branch-card__photo">
+    <li className="branch-tile" style={{ "--branch-color": branch.color }}>
+      <Link to={`/branches/${branch.slug}`}>
         {image && (
           <img
-            alt={`${branch.churchName} community`}
-            loading="eager"
+            alt={photo?.alt || `${branch.churchName} community`}
+            className="branch-tile__photo"
             referrerPolicy="strict-origin-when-cross-origin"
             src={image}
           />
         )}
-      </div>
-      <div className="branch-card__brand">
-        {branch.logo && <img className="branch-card__logo" src={branch.logo} alt={`${branch.churchName} logo`} />}
-      </div>
-      <h3>{branch.name}</h3>
-      <p>{branch.subtitle}</p>
-      <Link className="btn" to={`/branches/${branch.slug}`}>
-        Explore church
+        {branch.logo && <img className="branch-tile__logo" src={branch.logo} alt="" />}
+        <div className="branch-tile__text">
+          <h3>{branch.name}</h3>
+          <p>{branch.subtitle}</p>
+        </div>
+        <span className="branch-tile__go">
+          <span>Explore church</span>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 12h16M14 6l6 6-6 6" />
+          </svg>
+        </span>
       </Link>
-    </article>
+    </li>
   );
 }
 
@@ -36,11 +43,11 @@ export default function BranchesSection() {
           <h2 className="section-title">One family. Many places to belong.</h2>
           <p className="section-copy">Find a community near you for worship, friendship and a shared life of faith.</p>
         </div>
-        <div className="branch-grid">
+        <ul className="branch-mosaic">
           {branchCards.map((branch) => (
-            <BranchCard branch={branch} image={getHero(branch.slug, branch.image).desktopImage} key={branch.slug} />
+            <BranchTile branch={branch} heroImage={getHero(branch.slug, branch.image).desktopImage} key={branch.slug} />
           ))}
-        </div>
+        </ul>
         {branchCards.length === 0 && <p>Branch information will be available soon.</p>}
       </div>
     </section>
