@@ -127,6 +127,13 @@ export async function fetchBranches() {
   return { config, revision };
 }
 
+/** The branch details packaged with the site, for hosts without the website server. */
+export async function fetchPackagedBranches() {
+  const response = await fetch("./assets/data/branches.json", { cache: "no-cache" });
+  if (!response.ok || !isJson(response)) throw new Error("Packaged branch data could not be loaded.");
+  return response.json();
+}
+
 export async function saveBranches(branches, baseRevision, failureMessage = "Could not save branches") {
   const response = await postJson("/api/branches", { branches, baseRevision });
   const config = await response.json();
