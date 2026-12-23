@@ -27,7 +27,10 @@ async function loadBranchState() {
     const { config, revision } = await api.fetchBranches();
     return { branchConfig: config, branchRevision: revision, branchLoadError: "" };
   } catch (error) {
-    return { branchConfig: { branches: {} }, branchRevision: "", branchLoadError: error.message };
+    // Visitors still see the packaged branches. The error stays set and the
+    // revision empty, so admins cannot save over newer details by mistake.
+    const packaged = await api.fetchPackagedBranches().catch(() => null);
+    return { branchConfig: packaged || { branches: {} }, branchRevision: "", branchLoadError: error.message };
   }
 }
 
