@@ -2239,7 +2239,7 @@ textarea {
 
 .media-socials p:not(.media-kicker) {
   margin: -8px 0 0;
-  color: var(--text-700);
+  color: #c4d1da;
   line-height: 1.7;
 }
 
@@ -2702,6 +2702,8 @@ textarea {
   font-weight: 600;
   color: var(--navy-900);
 }
+.contact-form [hidden] { display: none !important; }
+.contact-email-address { overflow-wrap: anywhere; }
 
 /* display: grid above would otherwise show the hidden spam trap. */
 .contact-form label[hidden] {

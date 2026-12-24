@@ -3,6 +3,8 @@ import { Link } from "react-router";
 import { DEFAULT_HOME_HERO } from "../../config/site.js";
 import { useSiteData } from "../../hooks/useSiteData.js";
 import { BackgroundVideo } from "../media/HeroMedia.jsx";
+import NextGathering from "../experience/NextGathering.jsx";
+import { TourLaunch } from "../experience/WelcomeTour.jsx";
 import { HeroOrbit, HeroSweep } from "../common/Sweeps.jsx";
 
 function HomeHeroMedia({ config, videoRef, onPlayingChange }) {
@@ -86,6 +88,8 @@ export default function HomeHero() {
               Watch Sermons
             </Link>
           </div>
+          <TourLaunch />
+          <NextGathering />
         </div>
         <HomeHeroMedia config={homeHero} onPlayingChange={onPlayingChange} videoRef={videoRef} />
       </div>
@@ -104,7 +108,7 @@ export default function HomeHero() {
           {playing ? "Pause video" : "Play video"}
         </button>
       </div>
-      <HeroSweep className="hero-sweep" goldClassName="sweep-gold" />
+      <HeroSweep className="hero-sweep" />
       <HeroOrbit />
     </section>
   );

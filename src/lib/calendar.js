@@ -39,7 +39,78 @@ export function groupCalendarEvents(events, branches) {
         key: event.id || index,
         title: event.title,
         time: eventTime(event),
+        event,
       })),
     };
   });
+}
+
+/** An iCalendar (.ics) file for one event, with long lines folded at 75 bytes. */
+export function calendarEventFile(event, stamp = new Date()) {
+  const escape = (value) =>
+    String(value || "").replace(/\\/g, "\\\\").replace(/\r\n|\r|\n/g, "\\n").replace(/;/g, "\\;").replace(/,/g, "\\,");
+  const utc = (value) => new Date(value).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+  const date = (value) => (event.allDay ? dayKey.format(new Date(value)).replaceAll("-", "") : utc(value));
+  const suffix = event.allDay ? ";VALUE=DATE" : "";
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//LPC//Church Events//EN",
+    "CALSCALE:GREGORIAN",
+    "BEGIN:VEVENT",
+    `UID:${encodeURIComponent(`${event.id || event.title}-${event.start}`)}@lpc-website`,
+    `DTSTAMP:${utc(stamp)}`,
+    `DTSTART${suffix}:${date(event.start)}`,
+    `DTEND${suffix}:${date(event.end)}`,
+    `SUMMARY:${escape(event.title)}`,
+    `LOCATION:${escape(event.location)}`,
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ];
+  const encoder = new TextEncoder();
+  const fold = (line) => {
+    const folded = [];
+    let part = "";
+    let bytes = 0;
+    for (const character of line) {
+      const length = encoder.encode(character).length;
+      if (bytes + length > 75) {
+        folded.push(part);
+        part = " ";
+        bytes = 1;
+      }
+      part += character;
+      bytes += length;
+    }
+    return [...folded, part].join("\r\n");
+  };
+  return `${lines.map(fold).join("\r\n")}\r\n`;
+}
+
+const fullDate = new Intl.DateTimeFormat("en-GB", { timeZone: TIME_ZONE, dateStyle: "full" });
+const rowDate = new Intl.DateTimeFormat("en-GB", { timeZone: TIME_ZONE, weekday: "short", day: "numeric", month: "short", year: "numeric" });
+
+/** Full date and time of an event, in London time. */
+export function eventWhen(event) {
+  const start = new Date(event.start);
+  const end = new Date(event.end);
+  if (event.allDay) return `${fullDate.format(start)} · All day`;
+  const endDay = fullDate.format(start) !== fullDate.format(end) ? `${fullDate.format(end)} · ` : "";
+  return `${fullDate.format(start)} · ${timeFormat.format(start)} – ${endDay}${timeFormat.format(end)}`;
+}
+
+/** Events in date order, keeping those that match every word of the search. */
+export function agendaRows(events, query = "") {
+  const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  return [...events]
+    .sort((a, b) => a.start.localeCompare(b.start))
+    .map((event) => ({
+      event,
+      when: rowDate.format(new Date(event.start)),
+      time: event.allDay ? "All day" : timeFormat.format(new Date(event.start)),
+    }))
+    .filter(({ event, when }) => {
+      const text = `${event.title} ${event.location || ""} ${when}`.toLowerCase();
+      return terms.every((term) => text.includes(term));
+    });
 }

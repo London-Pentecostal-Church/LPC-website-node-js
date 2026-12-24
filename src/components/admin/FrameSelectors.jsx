@@ -27,10 +27,7 @@ export function FocusSelector({ name, value, onChange }) {
   return (
     <>
       <NineStepScale ariaLabel={`${name} focus`} name={name} onChange={onChange} value={value} />
-      <span>
-        Use 1 when the important part is near the top, 5 for centre framing, and 9 when the important part is near the
-        bottom.
-      </span>
+      <span className="admin-scale-ends"><span>1 = top</span><span>5 = middle</span><span>9 = bottom</span></span>
     </>
   );
 }
@@ -39,7 +36,7 @@ export function ScaleSelector({ name, value, onChange }) {
   return (
     <>
       <NineStepScale ariaLabel={`${name} size`} name={name} onChange={onChange} value={value} />
-      <span>Use 1 to shrink and show more, 5 for normal size, and 9 to zoom in and crop more.</span>
+      <span className="admin-scale-ends"><span>1 = smaller</span><span>5 = normal</span><span>9 = bigger</span></span>
     </>
   );
 }
@@ -54,9 +51,7 @@ export function FitSelector({ name, value, onChange }) {
           </option>
         ))}
       </select>
-      <span>
-        Use Fit whole image when the design is being cut off. Stretch fills the frame but can distort proportions.
-      </span>
+      <span>If the edges are being cut off, choose “Fit whole image”.</span>
     </>
   );
 }

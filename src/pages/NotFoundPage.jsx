@@ -6,14 +6,20 @@ export default function NotFoundPage() {
     <>
       <section className="page-not-found">
         <div className="container">
-          <p className="eyebrow">Page Not Found</p>
-          <h1 className="section-title">That route doesn't exist yet.</h1>
-          <p className="section-copy">Use the navigation to return to the homepage or another page.</p>
-          <p style={{ marginTop: 24 }}>
+          <p className="section-label">Page not found</p>
+          <h1 className="section-title">We can’t find that page.</h1>
+          <p>The link may be old or mistyped. One of these may be what you are looking for.</p>
+          <div className="page-not-found__links">
             <Link className="btn btn--gold" to="/home">
-              Back Home
+              Go to the home page
             </Link>
-          </p>
+            <Link className="btn btn--outline" to="/branches">
+              Find a church
+            </Link>
+            <Link className="btn btn--outline" to="/contact">
+              Contact us
+            </Link>
+          </div>
         </div>
       </section>
       <Footer />

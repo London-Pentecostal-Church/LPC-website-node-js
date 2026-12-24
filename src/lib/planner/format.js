@@ -53,6 +53,21 @@ export const stamp = (value) =>
 
 export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
+/** "Weekly · Sunday · 09:30", or the date(s) of a one-off or daily series. */
+export function meetingPatternLabel(meeting) {
+  if (meeting.recurrence === "once") return `One-off · ${longDate(meeting.startDate)} · ${meeting.time}`;
+  if (meeting.recurrence === "daily")
+    return `Daily · ${longDate(meeting.startDate)} – ${longDate(meeting.endDate)} · ${meeting.time}`;
+  return `Weekly · ${WEEKDAYS[meeting.day]} · ${meeting.time}`;
+}
+
+/** A real calendar date in YYYY-MM-DD form. */
+export function isIsoDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) return false;
+  const parsed = noon(value);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
 /** Whether a session has not started yet (London time). */
 export function isUpcoming(session) {
   const time = new Intl.DateTimeFormat("en-GB", {

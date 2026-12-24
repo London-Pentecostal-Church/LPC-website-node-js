@@ -1,31 +1,28 @@
 import { useState } from "react";
 import { usePlanner } from "../../hooks/usePlanner.js";
-import { WEEKDAYS, addDays, longDate, monday, plural, shortDate, today, weekdayLabel } from "../../lib/planner/format.js";
+import { addDays, longDate, meetingPatternLabel, monday, plural, shortDate, today, weekdayLabel } from "../../lib/planner/format.js";
+import { plannerWorklists } from "../../lib/planner/rules.js";
 import { Badge, Btn, Field, Options } from "./controls.jsx";
 import { MeetingCard, PersonalMeetingCard } from "./MeetingTile.jsx";
 
 const TITLES = {
-  "my-week": ["My Week", "All your duties and meetings you lead, across every branch and service team."],
-  pastoral: [
-    "Pastoral Planner",
-    "Arrange the pastor for each meeting. Review pastoral gaps, optional reserves and local prayer leaders.",
-  ],
-  choir: [
-    "Choir & Media Planner",
-    "Arrange worship leadership, singers, musicians and the technical team. Other vacancies can be arranged locally.",
-  ],
+  "my-week": ["My Week", "Your duties and lineups across all teams."],
+  pastoral: ["Pastoral Planner", "Arrange pastors and resolve pastoral gaps."],
+  choir: ["Choir & Media Planner", "Arrange worship, music and the technical team."],
   meetings: ["Church Meetings", "The common meeting calendar used by both planners."],
 };
 
-export function WeekControls() {
+/** Week navigation, with the planner filters beside it when given as children. */
+export function WeekControls({ children }) {
   const { model, actions, busy } = usePlanner();
   const { weekStart } = model;
   const end = addDays(weekStart, 6);
   return (
-    <div className="wp-weekbar">
+    <div className={`wp-weekbar${children ? " wp-weekbar--filtered" : ""}`}>
       <div className="wp-week-nav">
         <Btn aria-label="Previous week" onClick={() => actions.showWeek(addDays(weekStart, -7))} secondary>
-          ← Previous week
+          <span aria-hidden="true">←</span>
+          <span className="wp-week-word"> Previous week</span>
         </Btn>
         <div aria-live="polite">
           <strong>
@@ -34,24 +31,29 @@ export function WeekControls() {
           <small>{end.slice(0, 4)}</small>
         </div>
         <Btn aria-label="Next week" onClick={() => actions.showWeek(addDays(weekStart, 7))} secondary>
-          Next week →
+          <span className="wp-week-word">Next week </span>
+          <span aria-hidden="true">→</span>
         </Btn>
       </div>
       <div className="wp-date-tools">
         <Btn onClick={() => actions.showWeek(monday(today()))} secondary>
           This week
         </Btn>
-        <Field label="Go to date">
-          <input
-            aria-label="Go to date"
-            onChange={(event) => {
-              if (!busy && event.target.value) actions.showWeek(monday(event.target.value));
-            }}
-            type="date"
-            value={weekStart}
-          />
-        </Field>
+        <details className="wp-date-picker">
+          <summary>Go to date</summary>
+          <Field label="Choose date">
+            <input
+              aria-label="Go to date"
+              onChange={(event) => {
+                if (!busy && event.target.value) actions.showWeek(monday(event.target.value));
+              }}
+              type="date"
+              value={weekStart}
+            />
+          </Field>
+        </details>
       </div>
+      {children}
     </div>
   );
 }
@@ -198,20 +200,53 @@ export function PersonalProfileControl() {
   );
 }
 
-function RegularMeetings() {
+/** Search and edit every weekly pattern, one-off date and daily series. */
+export function MeetingCatalog() {
   const { model, actions } = usePlanner();
+  const [query, setQuery] = useState("");
+  const [pattern, setPattern] = useState("");
   const meetings = model.state.meetings || [];
+  const search = query.trim().toLowerCase();
+  const matches = meetings.filter(
+    (m) => [m.name, m.branch, m.team].join(" ").toLowerCase().includes(search) && (!pattern || (m.recurrence || "weekly") === pattern),
+  );
+  const filtering = search || pattern;
   return (
-    <details className="wp-recurring">
-      <summary>Regular weekly meetings</summary>
-      <p>Meetings appear automatically when you browse each upcoming week.</p>
-      {meetings.length ? (
-        meetings.map((m) => (
-          <div className="wp-regular-row" key={m.id}>
+    <details className="wp-meeting-catalog">
+      <summary>
+        Find &amp; edit a meeting <small>{meetings.length} patterns &amp; special dates</small>
+      </summary>
+      <div className="wp-catalog-tools">
+        <Field label="Find meeting">
+          <input data-meeting-search onChange={(event) => setQuery(event.target.value)} placeholder="Name, branch or team" type="search" value={query} />
+        </Field>
+        <Field label="Meeting pattern">
+          <select data-meeting-pattern-filter onChange={(event) => setPattern(event.target.value)} value={pattern}>
+            <Options
+              empty="All patterns"
+              values={[
+                ["weekly", "Weekly"],
+                ["once", "One-off"],
+                ["daily", "Daily series"],
+              ]}
+            />
+          </select>
+        </Field>
+      </div>
+      <p data-meeting-catalog-count role="status">
+        {!filtering
+          ? `${meetings.length} meetings`
+          : matches.length
+            ? `${matches.length} matching ${matches.length === 1 ? "meeting" : "meetings"}`
+            : "No matching meetings. Try another name or pattern."}
+      </p>
+      <div className="wp-catalog-results">
+        {matches.map((m) => (
+          <div className="wp-regular-row" data-catalog-meeting key={m.id}>
             <div>
               <strong>{m.name}</strong>
               <small>
-                {m.branch} · {WEEKDAYS[m.day]} {m.time} · {m.team}
+                {m.branch} · {meetingPatternLabel(m)} · {m.team}
               </small>
             </div>
             <div>
@@ -227,11 +262,63 @@ function RegularMeetings() {
               )}
             </div>
           </div>
-        ))
-      ) : (
-        <p>No regular meetings yet. Add your first meeting above.</p>
-      )}
+        ))}
+      </div>
     </details>
+  );
+}
+
+/** Tiles that count this week's gaps and filter the agenda below. */
+export function PlannerActionBoard({ lists, view, focus }) {
+  const { actions } = usePlanner();
+  const choices = [
+    ["all", "All meetings", "all"],
+    ["pastor", "Pastor needed", "critical"],
+    view === "pastoral" ? ["covered", "Pastor assigned", "covered"] : ["team", "Arrange team locally", "local"],
+  ];
+  return (
+    <section aria-label="Planner action board" className="wp-action-board">
+      <div className="wp-action-board-heading">
+        <h3>This week’s focus</h3>
+        <span>Tap a tile to filter</span>
+      </div>
+      <div className="wp-action-tiles">
+        {choices.map(([key, label, tone]) => (
+          <button
+            aria-controls="wp-focus-agenda"
+            aria-pressed={focus === key}
+            className={`wp-action-tile wp-action-tile--${tone}`}
+            data-focus={key}
+            key={key}
+            onClick={() => actions.setFocus(key)}
+            type="button"
+          >
+            <span className="wp-action-count">{lists[key].length}</span>
+            <span>{label}</span>
+            <span aria-hidden="true" className="wp-action-arrow">
+              ↗
+            </span>
+          </button>
+        ))}
+      </div>
+      {view === "choir" && <p className="wp-action-note">Pastor assignment is critical. Choir and media gaps can be arranged locally.</p>}
+    </section>
+  );
+}
+
+const FOCUS_CLEAR = {
+  pastor: "No meetings need a pastor.",
+  team: "No choir or media gaps to arrange.",
+  covered: "No pastors assigned in this selection yet.",
+};
+
+function FocusClear({ focus }) {
+  return (
+    <div className="wp-focus-clear" role="status">
+      <span aria-hidden="true">✓</span>
+      <h3>{FOCUS_CLEAR[focus]}</h3>
+      <p>For the selected week, branch and team. Choose All meetings to see the full schedule.</p>
+    </div>
   );
 }
 
@@ -274,6 +361,11 @@ export default function WeeklyView() {
       return true;
     });
   } else list = list.filter((s) => s.kind === model.kind);
+  const planner = tab === "pastoral" || tab === "choir";
+  const focused = planner && model.manager();
+  const lists = focused ? plannerWorklists(list, tab, model.state.members) : null;
+  const focus = focused && ["all", "pastor", tab === "pastoral" ? "covered" : "team"].includes(model.focus) ? model.focus : "all";
+  const visible = lists ? lists[focus] : list;
   const [title, description] = TITLES[tab] || TITLES["my-week"];
   const needsProfile = model.actor.admin && !model.personalId();
   return (
@@ -283,25 +375,36 @@ export default function WeeklyView() {
           <h2>{title}</h2>
           <p>{description}</p>
         </div>
+        {focused && (
+          <Btn onClick={actions.openParticipation} secondary>
+            Participation &amp; Excel
+          </Btn>
+        )}
         {tab === "meetings" && model.canMeetings() && <Btn onClick={() => actions.openDialog("church-meeting", {})}>+ Add meeting</Btn>}
       </div>
-      <WeekControls />
+      {tab === "meetings" && model.isCoordinator() && <MeetingCatalog />}
       {tab === "my-week" ? (
-        <PersonalProfileControl />
+        <>
+          <WeekControls />
+          <PersonalProfileControl />
+        </>
       ) : (
-        <div className="wp-filters">
-          <Field label="Branch">
-            <select onChange={(event) => actions.setFilter("branch", event.target.value)} value={model.branch}>
-              <Options empty="All branches" values={model.branches} />
-            </select>
-          </Field>
-          <Field label="Language / team">
-            <select onChange={(event) => actions.setFilter("team", event.target.value)} value={model.team}>
-              <Options empty="All teams" values={model.teams()} />
-            </select>
-          </Field>
-        </div>
+        <WeekControls>
+          <div className="wp-filters">
+            <Field label="Branch">
+              <select onChange={(event) => actions.setFilter("branch", event.target.value)} value={model.branch}>
+                <Options empty="All branches" values={model.branches} />
+              </select>
+            </Field>
+            <Field label="Language / team">
+              <select onChange={(event) => actions.setFilter("team", event.target.value)} value={model.team}>
+                <Options empty="All teams" values={model.teams()} />
+              </select>
+            </Field>
+          </div>
+        </WeekControls>
       )}
+      {focused && <PlannerActionBoard focus={focus} lists={lists} view={tab} />}
       {tab === "my-week" ? (
         <div className="wp-personal">
           {list.length ? (
@@ -318,9 +421,10 @@ export default function WeeklyView() {
           )}
         </div>
       ) : (
-        <WeekAgenda list={list} title={title} />
+        <div id="wp-focus-agenda">
+          {focus !== "all" && !visible.length ? <FocusClear focus={focus} /> : <WeekAgenda list={visible} title={title} />}
+        </div>
       )}
-      {tab === "meetings" && model.isCoordinator() && <RegularMeetings />}
       {tab === "meetings" && <ArchivedSeries />}
     </>
   );

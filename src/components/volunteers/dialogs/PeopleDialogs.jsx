@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { usePlanner } from "../../../hooks/usePlanner.js";
 import { Checks, Field, Options } from "../controls.jsx";
-import PlannerDialog from "./PlannerDialog.jsx";
+import PlannerDialog, { EditorSections } from "./PlannerDialog.jsx";
 
 const NEW_MEMBER = { name: "", username: "", skills: [], teams: [], branches: ["Main Church"], manage: [], active: true };
 
@@ -31,6 +31,21 @@ export function MemberDialog({ memberId }) {
       submitLabel="Save user"
       title={id ? "Edit user" : "Add new user"}
     >
+      <EditorSections
+        label="User editor sections"
+        sections={[
+          ["profile", "Profile & login", <ProfileFields id={id} key="profile" member={m} />],
+          ["serving", "Serving roles", <ServingFields key="serving" member={m} />],
+          ["access", "Scheduling access", <AccessFields key="access" member={m} />],
+        ]}
+      />
+    </PlannerDialog>
+  );
+}
+
+function ProfileFields({ id, member: m }) {
+  return (
+    <>
       <Field label="Full name">
         <input defaultValue={m.name} maxLength={100} name="name" required type="text" />
       </Field>
@@ -45,6 +60,18 @@ export function MemberDialog({ memberId }) {
         an admin invitation from Members &amp; Skills.
       </p>
       <p className="vs-help">Share login details privately. Volunteers can change their own password after signing in.</p>
+      <label className="vs-chip">
+        <input defaultChecked={m.active} name="active" type="checkbox" />
+        Active volunteer
+      </label>
+    </>
+  );
+}
+
+function ServingFields({ member: m }) {
+  const { model } = usePlanner();
+  return (
+    <>
       <fieldset>
         <legend>Roles they can do</legend>
         <Checks chosen={m.skills} name="skills" values={model.state.roles} />
@@ -57,6 +84,12 @@ export function MemberDialog({ memberId }) {
         <legend>Branches</legend>
         <Checks chosen={m.branches} name="branches" values={model.branches} />
       </fieldset>
+    </>
+  );
+}
+
+function AccessFields({ member: m }) {
+  return (
       <fieldset>
         <legend>Scheduling access · separate from roles</legend>
         <Checks chosen={m.manage} name="manage" values={["ministry", "service"]} />
@@ -65,11 +98,6 @@ export function MemberDialog({ memberId }) {
           this person eligible to serve as a pastor. Only website administrators can grant this access.
         </p>
       </fieldset>
-      <label className="vs-chip">
-        <input defaultChecked={m.active} name="active" type="checkbox" />
-        Active volunteer
-      </label>
-    </PlannerDialog>
   );
 }
 

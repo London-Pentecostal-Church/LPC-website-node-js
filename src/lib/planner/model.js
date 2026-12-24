@@ -19,6 +19,33 @@ export const PLANNER_TABS = [
   ["meetings", "Church Meetings"],
 ];
 
+/** The planner pages this person's roles allow. */
+export function plannerTabsFor(actor) {
+  const manages = (kind) => actor.admin || Boolean(actor.manage?.includes(kind));
+  const allowed = {
+    "my-week": true,
+    pastoral: manages("ministry"),
+    choir: manages("service"),
+    meetings: Boolean(actor.admin || actor.manage?.length),
+  };
+  return PLANNER_TABS.filter(([key]) => allowed[key]);
+}
+
+/** Links in the bar shown to a signed-in person above every page. */
+export function teamMenu(actor) {
+  if (!actor) return [];
+  if (actor.admin)
+    return [
+      { href: "#/lpcadmin", label: "Main admin menu" },
+      { href: "#/volunteers", label: "Weekly planner" },
+      { href: "#/home", label: "Website home" },
+    ];
+  return [
+    ...plannerTabsFor(actor).map(([key, label]) => ({ href: `#/volunteers?view=${key}`, label })),
+    { href: "#/home", label: "Website home" },
+  ];
+}
+
 export const ADD_VOLUNTEER = "__add_volunteer__";
 export const ENABLE_ROLE = "__enable_role__:";
 
@@ -62,10 +89,28 @@ export function plannerBranches(config, state) {
   ];
 }
 
-/** Users for the picker, filtered by name, username or email. */
-export function memberChoices(members, query = "") {
+/** Access groups offered above the user picker. */
+export const ACCESS_GROUPS = [
+  ["all", "All people"],
+  ["scheduler", "Schedulers"],
+  ["login", "Volunteers with login"],
+  ["profile", "Profiles without login"],
+  ["inactive", "Inactive people"],
+];
+
+export function memberMatchesAccess(member, group = "all") {
+  if (group === "scheduler") return member.active && !!member.manage?.length;
+  if (group === "login") return member.active && !!member.username && !member.manage?.length;
+  if (group === "profile") return member.active && !member.username;
+  if (group === "inactive") return !member.active;
+  return true;
+}
+
+/** Users for the picker, filtered by access group and by name, username or email. */
+export function memberChoices(members, query = "", group = "all") {
   const search = query.trim().toLocaleLowerCase();
   return members
+    .filter((m) => memberMatchesAccess(m, group))
     .filter((m) => !search || [m.name, m.username, m.email].some((value) => String(value || "").toLocaleLowerCase().includes(search)))
     .slice()
     .sort((a, b) => a.name.localeCompare(b.name))
@@ -82,6 +127,7 @@ export function memberChoices(members, query = "") {
  * @param {string} [input.weekStart] Monday of the shown week
  * @param {string} [input.branch] planner branch filter ("" = all)
  * @param {string} [input.team] planner team filter ("" = all)
+ * @param {string} [input.focus] action board tile: all, pastor, covered or team
  * @param {string[]} [input.branches] branch names
  * @param {Map} [input.colours] branch colours from branchColourMap()
  */
@@ -93,6 +139,7 @@ export function createPlannerModel({
   weekStart = "",
   branch = "",
   team = "",
+  focus = "all",
   branches = ["Main Church"],
   colours = new Map(),
 }) {
@@ -129,6 +176,7 @@ export function createPlannerModel({
     weekStart,
     branch,
     team,
+    focus,
     branches,
     viewedMemberId,
     member,
@@ -157,15 +205,7 @@ export function createPlannerModel({
           ? actor.manage.map((k) => (k === "ministry" ? "Pastoral scheduler" : "Choir & media scheduler")).join(" · ")
           : "Volunteer",
 
-    visibleTabs: () =>
-      PLANNER_TABS.filter(
-        ([key]) =>
-          key === "my-week" ||
-          actor.admin ||
-          (key === "pastoral" && actor.manage?.includes("ministry")) ||
-          (key === "choir" && actor.manage?.includes("service")) ||
-          (key === "meetings" && isCoordinator()),
-      ),
+    visibleTabs: () => plannerTabsFor(actor),
 
     /** The series behind this session can still be edited. */
     editableMeeting: (session) =>

@@ -1,4 +1,5 @@
 import Page from "../components/layout/Page.jsx";
+import ChurchAtlas from "../components/experience/ChurchAtlas.jsx";
 import BranchesSection from "../components/sections/BranchesSection.jsx";
 import SubHero from "../components/sections/SubHero.jsx";
 
@@ -13,6 +14,7 @@ export default function BranchesPage() {
         pageKey="branches"
         title="A church family across London and Essex."
       />
+      <ChurchAtlas />
       <BranchesSection />
     </Page>
   );

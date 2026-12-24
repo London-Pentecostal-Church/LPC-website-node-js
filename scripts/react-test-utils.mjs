@@ -8,16 +8,16 @@ let server;
 
 /** Imports a module from the project, e.g. '/src/components/volunteers/MeetingTile.jsx'. */
 export async function loadModule(path) {
-  server ??= await createServer({
+  server ??= createServer({
     appType: 'custom',
     logLevel: 'error',
     server: { middlewareMode: true, hmr: false, ws: false },
   });
-  return server.ssrLoadModule(path);
+  return (await server).ssrLoadModule(path);
 }
 
 export async function closeModules() {
-  await server?.close();
+  await (await server)?.close();
   server = undefined;
 }
 

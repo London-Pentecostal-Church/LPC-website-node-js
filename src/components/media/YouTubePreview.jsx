@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { registerPlayer } from "../../lib/playback.js";
 import { findChannelMedia, loadYouTubePlayerApi } from "../../services/youtube.js";
 import Icon from "../common/Icon.jsx";
 
@@ -10,7 +11,28 @@ const PLAYER_TIMEOUT_MS = 15000;
  */
 function YouTubeVideo({ title, video, autoplaySilent }) {
   const hostRef = useRef(null);
+  const playerRef = useRef(null);
   const [stillHidden, setStillHidden] = useState(false);
+  const [ready, setReady] = useState(false);
+
+  // A layout effect, so the position is read before the player is removed.
+  useLayoutEffect(() => {
+    if (!ready) return undefined;
+    return registerPlayer({
+      id: video.id,
+      title: video.title || title,
+      read() {
+        const player = playerRef.current;
+        const state = player?.getPlayerState?.();
+        return {
+          title: video.title || title,
+          time: player?.getCurrentTime?.() || 0,
+          watching: (state === 1 || state === 3) && !player.isMuted?.(),
+        };
+      },
+      pause: () => playerRef.current?.pauseVideo?.(),
+    });
+  }, [ready, video.id, video.title, title]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -22,6 +44,7 @@ function YouTubeVideo({ title, video, autoplaySilent }) {
     const fallback = () => {
       failed = true;
       setStillHidden(false);
+      setReady(false);
       player?.destroy();
       host.replaceChildren();
     };
@@ -45,6 +68,8 @@ function YouTubeVideo({ title, video, autoplaySilent }) {
           },
           events: {
             onReady: () => {
+              playerRef.current = player;
+              setReady(true);
               if (!autoplaySilent) reveal();
             },
             onStateChange: (event) => {

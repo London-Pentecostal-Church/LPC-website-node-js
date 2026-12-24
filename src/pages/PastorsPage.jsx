@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { PASTORS_BANNER } from "../config/site.js";
 import { useSiteData } from "../hooks/useSiteData.js";
 import Icon from "../components/common/Icon.jsx";
 import Page from "../components/layout/Page.jsx";
@@ -62,7 +63,7 @@ export default function PastorsPage() {
           ["Contact Us", "#/contact", "btn--outline"],
         ]}
         copy="Meet the pastors and ministers serving the LPC family across every branch."
-        image="./assets/images/pastors/pastors-banner.jpg"
+        image={PASTORS_BANNER}
         label="Meet Our Team"
         pageKey="pastors"
         title="Pastors and ministers serving LPC."

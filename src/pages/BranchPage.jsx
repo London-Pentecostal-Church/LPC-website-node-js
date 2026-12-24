@@ -1,11 +1,11 @@
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { useSiteData } from "../hooks/useSiteData.js";
-import { getBranchMedia } from "../lib/branches.js";
+import { mapsUrl } from "../lib/browser.js";
+import { getBranchMedia, parseServiceLines } from "../lib/branches.js";
 import { ContentCard } from "../components/common/Cards.jsx";
 import Icon from "../components/common/Icon.jsx";
-import SocialIcon from "../components/common/SocialIcon.jsx";
 import Page from "../components/layout/Page.jsx";
-import YouTubePreview from "../components/media/YouTubePreview.jsx";
+import BranchPlayer from "../components/media/BranchPlayer.jsx";
 import SocialSection from "../components/sections/SocialSection.jsx";
 import SubHero from "../components/sections/SubHero.jsx";
 import NotFoundPage from "./NotFoundPage.jsx";
@@ -13,35 +13,38 @@ import NotFoundPage from "./NotFoundPage.jsx";
 const BRANCH_ACTIVITIES = ["Sunday Worship", "Sunday School", "Youth Church", "Women in Christ", "Men in Christ", "Cell Prayer Meetings"];
 
 function BranchMedia({ branch, source }) {
-  if (source.youtubeHandle)
-    return (
-      <YouTubePreview
-        autoplay="silent"
-        channelUrl={source.youtubeUrl}
-        handle={source.youtubeHandle}
-        title={source.title}
-        variant="hero"
-      >
-        <div className="youtube-player__status">
-          <span className="youtube-play-mark">
-            <Icon name="play" />
-          </span>
-          <h3>Loading {branch.churchName} media</h3>
-          <p>Preparing the latest Live tab video.</p>
-        </div>
-      </YouTubePreview>
-    );
   return (
-    <div className="branch-hero-social">
-      <img src={branch.image} alt={`${branch.churchName} church family`} />
-      <div>
+    <BranchPlayer branch={branch} source={source} variant="hero">
+      <div className="youtube-player__status">
         <span className="youtube-play-mark">
-          <SocialIcon name="Facebook" />
+          <Icon name="play" />
         </span>
-        <h3>{branch.churchName} video channel launching soon</h3>
-        <p>Stay in touch through Facebook for service updates, photos, and branch announcements.</p>
+        <h3>Loading {branch.churchName} media</h3>
+        <p>Finding the latest service.</p>
       </div>
-    </div>
+    </BranchPlayer>
+  );
+}
+
+function ServiceTimes({ services }) {
+  return (
+    <article className="content-card branch-times">
+      <h3>Service times</h3>
+      {services ? (
+        <ul>
+          {parseServiceLines(services).map(({ service, time }, index) => (
+            <li className={service.endsWith(":") ? "is-heading" : undefined} key={index}>
+              <span>{service}</span>
+              {time && <strong>{time}</strong>}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>
+          Times are being confirmed. <Link to="/contact">Contact us</Link> and we will let you know.
+        </p>
+      )}
+    </article>
   );
 }
 
@@ -57,8 +60,9 @@ export default function BranchPage() {
     <Page>
       <SubHero
         actions={[
-          ["Back to Branches", "#/branches", "btn--gold"],
-          ["Contact LPC", "#/contact", "btn--outline"],
+          ...(branch.address ? [["Get Directions", mapsUrl(branch.address), "btn--gold"]] : []),
+          ["Plan Your Visit", "#/plan-your-visit", branch.address ? "btn--outline" : "btn--gold"],
+          ["All Branches", "#/branches", "btn--outline"],
         ]}
         copy={branch.summary}
         image={branch.image}
@@ -90,19 +94,22 @@ export default function BranchPage() {
               </p>
             </article>
             <div className="branch-engagement__cards">
-              <ContentCard title="Service Life">{branch.services || "Contact this branch for service times."}</ContentCard>
+              <ServiceTimes services={branch.services} />
+              {branch.address && (
+                <article className="content-card branch-where">
+                  <h3>Where we meet</h3>
+                  <address>{branch.address}</address>
+                  <a href={mapsUrl(branch.address)} rel="noopener" target="_blank">
+                    Open in Google Maps
+                  </a>
+                </article>
+              )}
+              {branch.contact && <ContentCard title="Contact">{branch.contact}</ContentCard>}
               <ContentCard title="Local Connection">
                 A branch community for worship, friendship, pastoral care, and outreach.
               </ContentCard>
             </div>
           </div>
-        </div>
-      </section>
-      <section className="section section--tight">
-        <div className="container branch-details">
-          {branch.address && <ContentCard title="Address">{branch.address}</ContentCard>}
-          {branch.services && <ContentCard title="Service times">{branch.services}</ContentCard>}
-          {branch.contact && <ContentCard title="Contact">{branch.contact}</ContentCard>}
         </div>
       </section>
       <SocialSection label={branch.churchName} source={source} />

@@ -1,0 +1,95 @@
+/* Glittering gold: the curved bands under every page banner, above the footer
+   and around media sections. */
+.sweep-shape {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.gold-glitter {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #d9a93c url("../images/brand/gold-glitter.webp") 0 0 / 240px 160px;
+  -webkit-mask: var(--glitter-shape) 0 0 / 100% 100% no-repeat;
+  mask: var(--glitter-shape) 0 0 / 100% 100% no-repeat;
+}
+.gold-glitter--sweep {
+  --glitter-shape: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%201440%20220%27%20preserveAspectRatio%3D%27none%27%3E%3Cpath%20d%3D%27M0%20180C380%20290%20680%2040%201060%2065C1230%2076%201350%20109%201440%200V45C1370%20114%201250%20104%201090%20100C745%2091%20370%20284%200%20193Z%27%2F%3E%3C%2Fsvg%3E");
+}
+.gold-glitter--footer {
+  --glitter-shape: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%201440%20100%27%20preserveAspectRatio%3D%27none%27%3E%3Cpath%20d%3D%27M0%2084C300%2010%20460%206%20720%206C1080%206%201290%2020%201440%202V10C1290%2029%201080%2016%20720%2016C460%2016%20300%2020%200%2094Z%27%2F%3E%3C%2Fsvg%3E");
+}
+/* Two sets of flakes catch the light in turn. */
+.gold-glitter::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    url("../images/brand/gold-sparkle-1.webp") 0 0 / 260px 180px,
+    linear-gradient(180deg, #fff6d666, transparent 45%, #7a4b0a33);
+  animation: gold-twinkle 2.6s ease-in-out infinite alternate;
+}
+/* The travelling reflection, with its own brighter flakes. */
+.gold-glitter::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 46%;
+  background:
+    url("../images/brand/gold-sparkle-2.webp") 0 0 / 190px 132px,
+    linear-gradient(100deg, transparent, #ffe9a366 32%, #fff3c4d9 50%, #ffe9a366 68%, transparent);
+  -webkit-mask: linear-gradient(100deg, transparent 4%, #000 45%, #000 55%, transparent 96%);
+  mask: linear-gradient(100deg, transparent 4%, #000 45%, #000 55%, transparent 96%);
+  transform: translateX(-110%);
+  animation: gold-shine 5.5s ease-in-out infinite;
+}
+@keyframes gold-twinkle {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes gold-shine {
+  0% {
+    transform: translateX(-110%);
+  }
+  70%,
+  100% {
+    transform: translateX(230%);
+  }
+}
+/* Rounded frames: only the ring outside the padding shows. */
+.gold-glitter--frame {
+  z-index: 0;
+  border-radius: inherit;
+  padding: var(--frame-width);
+  pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.section--media,
+.team-ribbon,
+.welcome-banner {
+  position: relative;
+  border: 0;
+}
+.section--media {
+  --frame-width: var(--media-wave-width) 0;
+}
+.team-ribbon,
+.welcome-banner {
+  --frame-width: var(--swoosh-border-width);
+}
+@media (prefers-reduced-motion: reduce) {
+  .gold-glitter::before,
+  .gold-glitter::after {
+    animation: none;
+  }
+  .gold-glitter::after {
+    transform: translateX(75%);
+  }
+}

@@ -1,9 +1,18 @@
 import { DEFAULT_THEME, MEDIA_SOURCES } from "../config/site.js";
 
+// Church offices often paste "📍 Location:" or "🕊️ Service & Meeting Times:" as
+// the first line. The page already has those headings, and map searches need
+// the address alone.
+const withoutHeading = (text, heading) => String(text || "").replace(heading, "").trim();
+const ADDRESS_HEADING = /^[^\p{L}\p{N}]*(?:location|address)\s*:\s*/iu;
+const SERVICES_HEADING = /^[^\p{L}\p{N}]*(?:service|meeting)[^\n:]*times\s*:\s*/iu;
+
 /** Saved branch configuration as display cards, in saved order. */
 export function toBranchCards(config) {
   return Object.entries(config?.branches || {}).map(([slug, branch]) => ({
     ...branch,
+    address: withoutHeading(branch.address, ADDRESS_HEADING),
+    services: withoutHeading(branch.services, SERVICES_HEADING),
     slug,
     wordmark: [branch.name, "Pentecostal", "Church"],
     accent: "#f4bd3e",
@@ -65,6 +74,30 @@ export function getBranchMedia(branch) {
   };
 }
 
+/**
+ * What the branch editor's two YouTube boxes make visitors see:
+ * "fixed" one chosen video, "latest" the live or newest service, "none" the
+ * coming-soon scene, or a link that is no single video ("channel" or "invalid").
+ */
+export function branchVideoChoice({ youtubeUrl, videoUrl }) {
+  const link = (videoUrl || "").trim();
+  if (!link) return (youtubeUrl || "").trim() ? "latest" : "none";
+  if (youtubeVideoId(link)) return "fixed";
+  return /youtube\.com\/(@|c\/|channel\/|user\/)/i.test(link) ? "channel" : "invalid";
+}
+
+/** True once a branch has a channel or a video of its own to show. */
+export const hasBranchVideo = (source) => Boolean(source.youtubeUrl || youtubeVideoId(source.videoUrl));
+
+/**
+ * Branches for the Watch page, each group in saved order. A branch moves from
+ * "growing" to "ready" by itself once a channel or video is saved for it.
+ */
+export function watchGroups(branchCards) {
+  const ready = branchCards.filter((branch) => hasBranchVideo(getBranchMedia(branch)));
+  return { ready, growing: branchCards.filter((branch) => !ready.includes(branch)) };
+}
+
 /** Values shown in the branch editor, including inherited social links. */
 export function getBranchEditorValues(slug, branch) {
   const media = getBranchMedia({ ...branch, slug });
@@ -116,9 +149,9 @@ export function matchCalendarBranch(location, branches) {
       .replace(/[^a-z0-9]/g, "");
   const raw = String(location || "").toLowerCase();
   const normalized = normalize(location);
-  return Object.values(branches)
-    .map((branch) => ({
-      branch,
+  return Object.entries(branches || {})
+    .map(([slug, branch]) => ({
+      branch: { ...branch, slug },
       score: Math.max(
         0,
         ...[branch.churchName, branch.name, branch.address].filter(Boolean).map((value) => {
@@ -144,13 +177,18 @@ export function calendarColors(branchColor) {
   return { color, foreground };
 }
 
-/** Splits saved "Service - time" lines for the footer. */
+/**
+ * Saved service lines as { service, time }. A line splits at its first spaced
+ * dash, unless that dash sits inside a time range ("7:30 PM – 9:00 PM") or no
+ * time follows it.
+ */
 export function parseServiceLines(services) {
   return String(services || "Service times to be confirmed.")
     .split(/\r?\n/)
-    .filter((line) => line.trim())
+    .map((line) => line.trim())
+    .filter(Boolean)
     .map((line) => {
-      const [service, ...timing] = line.split(/\s*-\s*/);
-      return { service, time: timing.join(" - ") };
+      const [, service, time] = line.match(/^(.*?)\s+[-–—]\s+(.*)$/) || [];
+      return service && /\d/.test(time) && !/\d[:.]\d\d/.test(service) ? { service, time } : { service: line, time: "" };
     });
 }

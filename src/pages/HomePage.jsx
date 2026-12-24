@@ -3,11 +3,14 @@ import { MEDIA_SOURCES } from "../config/site.js";
 import { useSiteData } from "../hooks/useSiteData.js";
 import { QuickItem } from "../components/common/Cards.jsx";
 import PageImage from "../components/common/PageImage.jsx";
+import { GoldGlitter } from "../components/common/Sweeps.jsx";
 import Page from "../components/layout/Page.jsx";
+import ChurchAtlas from "../components/experience/ChurchAtlas.jsx";
 import BranchesSection from "../components/sections/BranchesSection.jsx";
 import CalendarSection from "../components/sections/CalendarSection.jsx";
 import HomeHero from "../components/sections/HomeHero.jsx";
 import MediaSection from "../components/sections/MediaSection.jsx";
+import NewsletterSection from "../components/sections/NewsletterSection.jsx";
 import SocialSection from "../components/sections/SocialSection.jsx";
 
 function LeadershipSection() {
@@ -16,6 +19,7 @@ function LeadershipSection() {
     <section className="section section--tight section--leadership">
       <div className="container">
         <div className="team-ribbon">
+          <GoldGlitter shape="frame" />
           <div className="team-ribbon__intro">
             <p className="section-label">Our people</p>
             <h3>
@@ -30,15 +34,16 @@ function LeadershipSection() {
           </div>
           <div className="team-ribbon__people">
             {pastors.map(({ name, role, id }) => (
-              <div className="team-person" key={id || name}>
+              <Link className="team-person" key={id || name} to={id ? `/pastors/${encodeURIComponent(id)}` : "/pastors"}>
                 <strong>{name}</strong>
                 <span>{role}</span>
-              </div>
+              </Link>
             ))}
           </div>
         </div>
 
         <div className="welcome-banner">
+          <GoldGlitter shape="frame" />
           <div className="welcome-banner__copy">
             <p className="section-label">Your next step</p>
             <h3>
@@ -83,6 +88,8 @@ export default function HomePage() {
         </div>
       </section>
       <CalendarSection />
+      <NewsletterSection />
+      <ChurchAtlas />
       <BranchesSection />
       <MediaSection source={MEDIA_SOURCES.home} />
       <SocialSection label="LPC" source={MEDIA_SOURCES.home} />

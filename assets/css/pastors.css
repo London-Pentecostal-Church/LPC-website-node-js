@@ -178,3 +178,83 @@
     border-radius: 20px 20px 64px 20px;
   }
 }
+
+/* Pastors banner: a staggered wall of portrait cards on the navy hero */
+.pastor-wall {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 112px));
+  grid-template-rows: repeat(var(--rows), auto);
+  justify-content: end;
+  gap: clamp(6px, 0.65vw, 11px);
+  min-width: 0;
+  margin: 0;
+  /* Room for the columns that sit lower. */
+  padding: 0 4px 40px 0;
+  list-style: none;
+}
+.pastor-tile {
+  min-width: 0;
+  transform: translateY(var(--drop));
+}
+/* The senior pastor has the first column, level with the middle of the wall. */
+.pastor-tile--lead {
+  --drop: 13%;
+  grid-column: 1;
+  grid-row: 1 / -1;
+  align-self: center;
+}
+.pastor-tile > * {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  aspect-ratio: 276 / 426;
+  border-radius: 14.5% / 9.4%;
+  background: #c5d7ee;
+  transition: transform 0.25s ease;
+}
+.pastor-tile:nth-child(8n + 2) > *,
+.pastor-tile:nth-child(8n + 7) > *,
+.pastor-tile:nth-child(8n + 8) > * {
+  box-shadow: 3px 3px 0 #efc45b;
+}
+.pastor-tile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+.pastor-tile b {
+  color: #0a2743;
+  font-size: 1.6rem;
+}
+.pastor-tile > a:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .pastor-tile > a:hover {
+    transform: translateY(-5px);
+  }
+}
+@media (max-width: 760px) {
+  .pastor-wall {
+    justify-content: center;
+    padding-bottom: 28px;
+  }
+}
+/* Small copy in the admin's banner list */
+.admin-hero-tile__media .pastor-wall {
+  grid-template-columns: repeat(var(--columns), 30px);
+  place-content: center;
+  gap: 4px;
+  height: 100%;
+  padding: 0 0 8px;
+  background: #071b2e;
+}
+.admin-hero-tile__media .pastor-tile img {
+  transform: none;
+}
+.admin-hero-tile__media .pastor-tile b {
+  font-size: 0.7rem;
+}

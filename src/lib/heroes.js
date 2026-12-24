@@ -2,6 +2,7 @@ import {
   DEFAULT_HOME_HERO,
   HOME_HERO_STORAGE_KEY,
   PAGE_HERO_DEFAULTS,
+  PASTORS_BANNER,
   heroDefault,
 } from "../config/site.js";
 
@@ -46,6 +47,11 @@ export function scaleValueToNumber(value) {
 
 export function normalizeFitMode(value) {
   return ["cover", "contain", "fill"].includes(value) ? value : "cover";
+}
+
+/** The pastors hero shows live portraits until a different picture or video is chosen. */
+export function usesPastorPortraits(key, hero) {
+  return key === "pastors" && !hero.video && !hero.mobileImage && hero.desktopImage === PASTORS_BANNER;
 }
 
 /** Page heroes followed by one hero per saved branch. */

@@ -21,6 +21,7 @@ import BranchAdminPage from "./pages/admin/BranchAdminPage.jsx";
 import HeroEditorPage from "./pages/admin/HeroEditorPage.jsx";
 import PageImagesPage from "./pages/admin/PageImagesPage.jsx";
 import PastorAdminPage from "./pages/admin/PastorAdminPage.jsx";
+import { AppearancePage, HeaderMessagePage, NewsletterEditorPage } from "./pages/admin/WebsiteEditorPages.jsx";
 
 /**
  * Hash routes (#/path). The website admin lives under /lpcadmin; the older
@@ -54,6 +55,9 @@ export default function AppRoutes() {
             <Route key={path} path={path} element={<AdminDashboardPage />} />
           ))}
           <Route path="lpcadmin/users" element={<VolunteersPage usersPage />} />
+          <Route path="lpcadmin/newsletter" element={<NewsletterEditorPage />} />
+          <Route path="lpcadmin/header" element={<HeaderMessagePage />} />
+          <Route path="lpcadmin/appearance" element={<AppearancePage />} />
           <Route path="lpcadmin/page-images" element={<PageImagesPage />} />
           {["lpcadmin", "admin"].flatMap((prefix) => [
             <Route key={`${prefix}-hero`} path={`${prefix}/hero/:heroKey`} element={<HeroEditorPage />} />,

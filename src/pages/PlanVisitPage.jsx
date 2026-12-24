@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import PageImage from "../components/common/PageImage.jsx";
+import { VisitJourneyEntry } from "../components/experience/VisitJourney.jsx";
 import Page from "../components/layout/Page.jsx";
 import SubHero from "../components/sections/SubHero.jsx";
 import { useSiteData } from "../hooks/useSiteData.js";
@@ -60,6 +61,9 @@ export default function PlanVisitPage() {
         pageKey="plan-your-visit"
         title="Know what to expect when you visit LPC."
       />
+      <div className="container visit-journey">
+        <VisitJourneyEntry />
+      </div>
       <div className="visit">
         <section className="section visit-times" aria-labelledby="visit-times-title">
           <div className="container">

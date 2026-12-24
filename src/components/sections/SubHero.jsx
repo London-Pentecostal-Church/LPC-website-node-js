@@ -1,11 +1,14 @@
 import { useSiteData } from "../../hooks/useSiteData.js";
+import { usesPastorPortraits } from "../../lib/heroes.js";
 import { BackgroundVideo, ResponsiveImage } from "../media/HeroMedia.jsx";
+import PastorCollage from "../media/PastorCollage.jsx";
 import { HeroSweep } from "../common/Sweeps.jsx";
 
 /** Hash-route links keep working when an action href is saved as "#/page". */
 function HeroAction({ text, href, kind }) {
+  const external = href.startsWith("https://") && { rel: "noopener", target: "_blank" };
   return (
-    <a className={`btn ${kind}`} href={href.startsWith("/") ? `#${href}` : href}>
+    <a className={`btn ${kind}`} href={href.startsWith("/") ? `#${href}` : href} {...external}>
       {text}
     </a>
   );
@@ -43,13 +46,17 @@ export default function SubHero({ pageKey, label, title, copy, image, actions = 
             </div>
           )}
         </div>
-        <div className="subhero__media" style={mediaStyle}>
-          {hero.video ? (
-            <BackgroundVideo key={hero.video} className="subhero__video" label={labelText} poster={hero.desktopImage} src={hero.video} />
-          ) : (
-            <ResponsiveImage alt={labelText} desktopImage={hero.desktopImage} mobileImage={hero.mobileImage} />
-          )}
-        </div>
+        {usesPastorPortraits(pageKey, hero) ? (
+          <PastorCollage linked />
+        ) : (
+          <div className="subhero__media" style={mediaStyle}>
+            {hero.video ? (
+              <BackgroundVideo key={hero.video} className="subhero__video" label={labelText} poster={hero.desktopImage} src={hero.video} />
+            ) : (
+              <ResponsiveImage alt={labelText} desktopImage={hero.desktopImage} mobileImage={hero.mobileImage} />
+            )}
+          </div>
+        )}
       </div>
       <HeroSweep />
     </section>

@@ -79,31 +79,92 @@ export function pastorReserveIds(session, sessions) {
 }
 
 /** Count of choir/media places that still need a valid, available person. */
-export function choirTeamBadge(session, members) {
-  const gaps = session.slots
+export function choirTeamGapCount(session, members) {
+  return session.slots
     .filter((slot) => !NON_CHOIR_ROLES.includes(slot.role))
     .filter((slot) => {
       const member = findMember(members, slot.main);
       return !slot.main || !canServe(member, session, slot.role) || member?.availability?.[session.id] === "unavailable";
     }).length;
+}
+
+export function choirTeamBadge(session, members) {
+  const gaps = choirTeamGapCount(session, members);
   return {
     label: gaps ? `${gaps} choir/media place${gaps === 1 ? "" : "s"} to arrange` : "Choir & media assigned",
     className: gaps ? "" : "vs-green",
   };
 }
 
-/** Sessions that overlap in time and already use this person. */
-export function overlappingSessions(session, memberId, sessions) {
+/** The meetings behind each "This week's focus" tile. */
+export function plannerWorklists(list, view, members) {
+  const active = list.filter((s) => !s.cancelled);
+  return {
+    all: list,
+    pastor: active.filter((s) => !readiness(s).pastorId),
+    covered: active.filter((s) => !!readiness(s).pastorId),
+    team: view === "choir" ? active.filter((s) => choirTeamGapCount(s, members) > 0) : [],
+  };
+}
+
+const londonClock = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/London",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/** The instant a meeting starts, allowing for British Summer Time. */
+function startInstant(session) {
+  const wall = Date.parse(session.date + "T" + session.time + ":00Z");
+  let utc = wall;
+  for (let i = 0; i < 3; i++) {
+    const parts = londonClock.formatToParts(new Date(utc));
+    const value = (key) => Number(parts.find((p) => p.type === key).value);
+    utc += wall - Date.UTC(value("year"), value("month") - 1, value("day"), value("hour"), value("minute"));
+  }
+  return utc;
+}
+
+const TRAVEL_MINUTES = 60;
+
+/**
+ * Why one person cannot hold duties at both meetings, or null. Duties may not
+ * overlap (reserve cover may, at the same branch), and different branches need
+ * an hour between events.
+ */
+export function bookingRestriction(a, b, aPosition = "main", bPosition = "main") {
+  const aStart = startInstant(a);
+  const bStart = startInstant(b);
+  const aEnd = aStart + a.duration * 60000;
+  const bEnd = bStart + b.duration * 60000;
+  const branch = (value) => String(value || "").trim().toLowerCase().replace(/\s+/g, " ");
+  const sameBranch = branch(a.branch) === branch(b.branch);
+  if (aStart < bEnd && bStart < aEnd)
+    return sameBranch && (aPosition === "backup" || bPosition === "backup") ? null : { type: "overlap", gapMinutes: 0, requiredMinutes: 0 };
+  if (sameBranch) return null;
+  const gap = aEnd <= bStart ? bStart - aEnd : aStart - bEnd;
+  if (gap >= TRAVEL_MINUTES * 60000) return null;
+  return {
+    type: "travel",
+    gapMinutes: Math.round(gap / 60000),
+    requiredMinutes: TRAVEL_MINUTES,
+    earliestStart: new Date((aEnd <= bStart ? aEnd : bEnd) + TRAVEL_MINUTES * 60000).toISOString(),
+  };
+}
+
+/** Other meetings that stop this person taking `position` here: [{ session, rule }]. */
+export function bookingClashes(session, memberId, position, sessions) {
   if (!session || !memberId) return [];
-  const start = Date.parse(`${session.date}T${session.time}:00Z`);
-  return sessions.filter((other) => {
-    if (sameMeetingOccurrence(other, session) || other.cancelled) return false;
-    const otherStart = Date.parse(`${other.date}T${other.time}:00Z`);
-    const overlaps = otherStart < start + session.duration * 60000 && otherStart + other.duration * 60000 > start;
-    return (
-      overlaps &&
-      (other.emergencyCover?.memberId === memberId || other.slots.some((slot) => slot.main === memberId || slot.backup === memberId))
-    );
+  return sessions.flatMap((other) => {
+    if (sameMeetingOccurrence(other, session) || other.cancelled || other.deleted || other.deletedAt) return [];
+    const main = other.emergencyCover?.memberId === memberId || other.slots.some((slot) => slot.main === memberId);
+    if (!main && !other.slots.some((slot) => slot.backup === memberId)) return [];
+    const rule = bookingRestriction(session, other, position, main ? "main" : "backup");
+    return rule ? [{ session: other, rule }] : [];
   });
 }
 

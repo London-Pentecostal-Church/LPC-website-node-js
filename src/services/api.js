@@ -50,8 +50,8 @@ export const saveHomeHero = (config) =>
   saveConfiguration("home-hero", config, "Could not save the homepage. Please sign in again and retry.");
 export const saveHeroImages = (config) =>
   saveConfiguration("hero-images", config, "Could not save hero images");
-export const savePastorThought = (config) =>
-  saveConfiguration("pastor-thought", config, "Could not publish pastor thought");
+/** The newsletter is kept in the former pastor's-thought record. */
+export const saveNewsletter = (config) => saveConfiguration("pastor-thought", config, "Could not publish the newsletter. Please sign in again and retry.");
 export const saveSiteSettings = (config) =>
   saveConfiguration("site-settings", config, "Could not save site settings");
 
@@ -190,11 +190,27 @@ export async function uploadAsset(file, type) {
 
 // Public features
 
-export async function fetchCalendarEvents() {
+async function requestCalendarEvents() {
   const response = await fetch("/api/calendar/events");
   if (!response.ok) throw new Error("Calendar unavailable");
   const data = await response.json();
-  return data.events || [];
+  return Array.isArray(data.events) ? data.events : [];
+}
+
+let calendarFeed = null;
+
+/**
+ * Upcoming events. One request serves the calendar and the search; results are
+ * reused for two minutes and a failed request is never kept.
+ */
+export function fetchCalendarEvents() {
+  if (calendarFeed && Date.now() - calendarFeed.at < 120000) return calendarFeed.events;
+  const feed = { at: Date.now(), events: requestCalendarEvents() };
+  calendarFeed = feed;
+  feed.events.catch(() => {
+    if (calendarFeed === feed) calendarFeed = null;
+  });
+  return feed.events;
 }
 
 export async function fetchLatestYouTubeVideo(handle, channelUrl) {

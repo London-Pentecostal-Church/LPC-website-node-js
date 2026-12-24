@@ -135,7 +135,7 @@ Separate the upload action from assigning an image. Hero settings support deskto
 
 Home has its own video/poster configuration. A blank hero video displays the selected image. Cover crops the image; contain preserves the full image; fill can distort it. Use contain for posters with text where appropriate.
 
-## Images within pages
+## Photos within pages
 
 - Open Edit images within pages from main admin
 - Expand the page and choose replacements for listed images
