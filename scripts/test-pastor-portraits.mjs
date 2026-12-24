@@ -30,18 +30,16 @@ test('The pastors hero follows the saved list when someone is added or removed',
   assert(custom.includes('/uploads/team.jpg')); assert(!custom.includes('data-pastor='));
 });
 
-test('Portrait rows stay balanced and the senior pastor stays in the middle of the first', async () => {
-  const { balancedRow, centreFirst } = await loadModule('/src/components/media/PastorCollage.jsx');
-  const rows = Object.fromEntries([1, 6, 7, 9, 10, 11].map((count) => [count, balancedRow(count, [3, 4, 5, 6])]));
-  assert.deepEqual(rows, { 1: 1, 6: 6, 7: 4, 9: 5, 10: 5, 11: 6 });
-  for (let count = 1; count <= 30; count++) {
-    const row = balancedRow(count, [3, 4, 5, 6]), last = count % row || row;
-    assert(last > 1 || count === 1, `${count} people leave one alone`);
-    assert(balancedRow(count, [2, 3]) >= 1);
+test('The portrait wall has a place for everyone beside the senior pastor', async () => {
+  const { collageLayout } = await loadModule('/src/components/media/PastorCollage.jsx');
+  const size = (count) => { const { columns, rows } = collageLayout(count); return [columns, rows]; };
+  assert.deepEqual([0, 1, 2, 8, 9, 10, 11].map(size), [[1, 1], [2, 1], [2, 2], [5, 2], [6, 2], [6, 2], [5, 3]]);
+  for (let count = 0; count <= 30; count++) {
+    const { columns, rows, places } = collageLayout(count);
+    assert(columns <= 6);
+    assert.equal(new Set(places.map(({ column, row }) => `${column}-${row}`)).size, count);
+    assert(places.every(({ column, row }) => column >= 2 && column <= columns && row >= 1 && row <= rows));
   }
-  assert.deepEqual(centreFirst(['lead', 1, 2, 3, 4, 5, 6, 7, 8], 5), [1, 2, 'lead', 3, 4, 5, 6, 7, 8]);
-  assert.deepEqual(centreFirst(['lead', 1], 2), ['lead', 1]);
-  assert.deepEqual(centreFirst([], 1), []);
 });
 
 test('Only the untouched pastors hero uses live portraits', () => {

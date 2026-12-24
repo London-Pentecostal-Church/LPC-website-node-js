@@ -179,230 +179,82 @@
   }
 }
 
-/* Pastors banner: a bright morning welcome with round portraits */
-.pastors-hero {
-  isolation: isolate;
-  color: #102539;
-  background:
-    radial-gradient(44% 60% at 8% 12%, #ffd98a 0%, #ffd98a00 100%),
-    radial-gradient(40% 56% at 94% 20%, #ffc9ae 0%, #ffc9ae00 100%),
-    radial-gradient(60% 60% at 60% 100%, #cdeaf5 0%, #cdeaf500 100%),
-    #fffaf0;
-}
-.subhero .pastors-hero__inner {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: clamp(26px, 3vw, 44px);
-  text-align: center;
-}
-.pastors-hero__copy {
-  max-width: 1100px;
-}
-.pastors-hero .eyebrow {
-  color: #8f0f14;
-}
-.pastors-hero__copy .subhero__title {
-  color: #102539;
-  font-size: clamp(2.2rem, 4.1vw, 3.7rem);
-  text-shadow: none;
-  text-wrap: balance;
-}
-.pastors-hero__copy .subhero__copy {
-  max-width: none;
-  margin-inline: auto;
-  color: #3f5262;
-}
-.pastors-hero__copy .subhero__actions {
-  justify-content: center;
-}
-
-.pastor-faces {
-  --size: clamp(120px, 11.5vw, 168px);
-  --cell: clamp(150px, 15vw, 214px);
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  row-gap: clamp(20px, 2.2vw, 32px);
-  width: 100%;
-  max-width: calc(var(--row) * var(--cell));
-  margin: 0 auto;
-  padding: 0 0 24px;
+/* Pastors banner: a staggered wall of portrait cards on the navy hero */
+.pastor-wall {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 112px));
+  grid-template-rows: repeat(var(--rows), auto);
+  justify-content: end;
+  gap: clamp(6px, 0.65vw, 11px);
+  min-width: 0;
+  margin: 0;
+  /* Room for the columns that sit lower. */
+  padding: 0 4px 40px 0;
   list-style: none;
 }
-.pastor-face {
-  flex: none;
-  width: calc(100% / var(--row));
+.pastor-tile {
+  min-width: 0;
+  transform: translateY(var(--drop));
 }
-.pastor-face > * {
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  padding: 0 6px;
-  border-radius: 24px;
-  color: #102539;
-  text-decoration: none;
+/* The senior pastor has the first column, level with the middle of the wall. */
+.pastor-tile--lead {
+  --drop: 13%;
+  grid-column: 1;
+  grid-row: 1 / -1;
+  align-self: center;
 }
-.pastor-face > a:focus-visible {
-  outline: 3px solid #007c83;
-  outline-offset: 6px;
-}
-/* Every portrait is identical: same size, gold ring, sky backdrop and glow. */
-.pastor-face__ring {
-  position: relative;
-  display: block;
-  width: var(--size);
-  aspect-ratio: 1;
-  margin-bottom: 12px;
-  padding: 5px;
-  border-radius: 50%;
-  background: #e2b13f url("../images/brand/gold-glitter.webp") 0 0 / 240px 160px;
-  box-shadow: 0 14px 30px #c98a1f47;
-  transition:
-    transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1),
-    box-shadow 0.35s ease;
-}
-/* A glint of light travels round each ring. */
-.pastor-face__ring::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: conic-gradient(transparent 0 78%, #fffbe6f2 90%, transparent);
-  animation: pastor-glint 6s linear calc(var(--index) * -0.7s) infinite;
-}
-.pastor-face__photo {
-  position: relative;
+.pastor-tile > * {
   display: grid;
   place-items: center;
-  height: 100%;
   overflow: hidden;
-  border: 4px solid #fff;
-  border-radius: 50%;
-  background: #c5daf2;
+  aspect-ratio: 276 / 426;
+  border-radius: 14.5% / 9.4%;
+  background: #c5d7ee;
+  transition: transform 0.25s ease;
 }
-.pastor-face__photo img {
+.pastor-tile:nth-child(8n + 2) > *,
+.pastor-tile:nth-child(8n + 7) > *,
+.pastor-tile:nth-child(8n + 8) > * {
+  box-shadow: 3px 3px 0 #efc45b;
+}
+.pastor-tile img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: center top;
-  transition: transform 0.5s ease;
 }
-.pastor-face__photo b {
+.pastor-tile b {
   color: #0a2743;
-  font-size: calc(var(--size) * 0.28);
+  font-size: 1.6rem;
 }
-.pastor-face strong {
-  font-size: clamp(0.95rem, 1.15vw, 1.08rem);
-  font-weight: 800;
-  line-height: 1.25;
+.pastor-tile > a:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
 }
-.pastor-face small {
-  color: #8f0f14;
-  font-size: 0.82rem;
-  font-weight: 600;
-  line-height: 1.35;
-  text-wrap: balance;
-}
-@media (hover: hover) {
-  .pastor-face > a:hover .pastor-face__ring {
-    box-shadow: 0 20px 38px #c98a1f73;
-    transform: translateY(-6px) scale(1.05);
-  }
-  .pastor-face > a:hover img {
-    transform: scale(1.06);
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .pastor-tile > a:hover {
+    transform: translateY(-5px);
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .pastors-hero .pastor-face {
-    animation: pastor-pop 0.6s cubic-bezier(0.3, 1.5, 0.5, 1) calc(var(--index) * 0.05s) backwards;
-  }
-}
-@keyframes pastor-pop {
-  from {
-    opacity: 0;
-    transform: scale(0.7);
-  }
-}
-@keyframes pastor-glint {
-  to {
-    transform: rotate(1turn);
-  }
-}
-/* Tablets and phones: the senior pastor first, then even rows. */
-@media (max-width: 1000px) {
-  .pastor-faces {
-    --size: clamp(120px, 17vw, 160px);
-    max-width: 760px;
-  }
-  .pastor-face {
-    width: calc(100% / var(--row-tablet));
-  }
-  .pastor-face--lead {
-    order: -1;
-    width: 100%;
-  }
-  .pastor-face--lead > * {
-    width: fit-content;
-    margin-inline: auto;
-  }
-}
-@media (max-width: 600px) {
-  .pastor-faces {
-    --size: min(27vw, 132px);
-  }
-  .pastor-face {
-    width: calc(100% / var(--row-phone));
-  }
-  .pastor-face--lead {
-    --size: min(38vw, 170px);
-    width: 100%;
-  }
-  .pastor-face > * {
-    padding: 0 3px;
-  }
-  .pastor-face strong {
-    font-size: 0.86rem;
-  }
-  .pastor-face small {
-    font-size: 0.74rem;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .pastor-face__ring::before {
-    animation: none;
+@media (max-width: 760px) {
+  .pastor-wall {
+    justify-content: center;
+    padding-bottom: 28px;
   }
 }
 /* Small copy in the admin's banner list */
-.admin-hero-tile__media .pastor-faces {
-  --size: 34px;
+.admin-hero-tile__media .pastor-wall {
+  grid-template-columns: repeat(var(--columns), 30px);
+  place-content: center;
+  gap: 4px;
   height: 100%;
-  max-width: none;
-  align-content: center;
-  row-gap: 8px;
-  padding: 0 6%;
-  background: linear-gradient(135deg, #ffe6ae, #fffaf0 45%, #d6eef6);
+  padding: 0 0 8px;
+  background: #071b2e;
 }
-.admin-hero-tile__media .pastor-face {
-  order: 0;
-  width: calc(100% / var(--row));
-}
-.admin-hero-tile__media .pastor-face > * {
-  width: auto;
-  padding: 0;
-}
-.admin-hero-tile__media .pastor-face__ring {
-  margin: 0;
-  padding: 1.5px;
-  box-shadow: none;
-}
-.admin-hero-tile__media .pastor-face__photo {
-  border-width: 1px;
-}
-.admin-hero-tile__media .pastor-face__photo img {
+.admin-hero-tile__media .pastor-tile img {
   transform: none;
 }
-.admin-hero-tile__media .pastor-face strong,
-.admin-hero-tile__media .pastor-face small {
-  display: none;
+.admin-hero-tile__media .pastor-tile b {
+  font-size: 0.7rem;
 }

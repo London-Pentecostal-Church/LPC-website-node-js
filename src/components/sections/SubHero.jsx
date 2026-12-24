@@ -1,7 +1,7 @@
 import { useSiteData } from "../../hooks/useSiteData.js";
-import PastorsHero from "./PastorsHero.jsx";
 import { usesPastorPortraits } from "../../lib/heroes.js";
 import { BackgroundVideo, ResponsiveImage } from "../media/HeroMedia.jsx";
+import PastorCollage from "../media/PastorCollage.jsx";
 import { HeroSweep } from "../common/Sweeps.jsx";
 
 /** Hash-route links keep working when an action href is saved as "#/page". */
@@ -31,21 +31,6 @@ export default function SubHero({ pageKey, label, title, copy, image, actions = 
   };
   const labelText = typeof label === "string" ? label : undefined;
 
-  const buttons = actions.length > 0 && (
-    <div className="subhero__actions">
-      {actions.map(([text, href, kind]) => (
-        <HeroAction href={href} key={`${text}-${href}`} kind={kind} text={text} />
-      ))}
-    </div>
-  );
-
-  if (usesPastorPortraits(pageKey, hero))
-    return (
-      <PastorsHero copy={copy} label={label} title={title}>
-        {buttons}
-      </PastorsHero>
-    );
-
   return (
     <section className="subhero">
       <div className="container subhero__inner">
@@ -53,15 +38,25 @@ export default function SubHero({ pageKey, label, title, copy, image, actions = 
           <p className="eyebrow">{label}</p>
           <h1 className="subhero__title">{title}</h1>
           <p className="subhero__copy">{copy}</p>
-          {buttons}
-        </div>
-        <div className="subhero__media" style={mediaStyle}>
-          {hero.video ? (
-            <BackgroundVideo key={hero.video} className="subhero__video" label={labelText} poster={hero.desktopImage} src={hero.video} />
-          ) : (
-            <ResponsiveImage alt={labelText} desktopImage={hero.desktopImage} mobileImage={hero.mobileImage} />
+          {actions.length > 0 && (
+            <div className="subhero__actions">
+              {actions.map(([text, href, kind]) => (
+                <HeroAction href={href} key={`${text}-${href}`} kind={kind} text={text} />
+              ))}
+            </div>
           )}
         </div>
+        {usesPastorPortraits(pageKey, hero) ? (
+          <PastorCollage linked />
+        ) : (
+          <div className="subhero__media" style={mediaStyle}>
+            {hero.video ? (
+              <BackgroundVideo key={hero.video} className="subhero__video" label={labelText} poster={hero.desktopImage} src={hero.video} />
+            ) : (
+              <ResponsiveImage alt={labelText} desktopImage={hero.desktopImage} mobileImage={hero.mobileImage} />
+            )}
+          </div>
+        )}
       </div>
       <HeroSweep />
     </section>

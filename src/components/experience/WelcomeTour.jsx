@@ -12,7 +12,7 @@ import Glyph from "./Glyph.jsx";
 const SLIDE_MS = 8000;
 
 function useSlides() {
-  const { branchCards, getHero, homeHero, pastors } = useSiteData();
+  const { branchCards, getHero, pastors } = useSiteData();
   const { church, matchBranch } = useVisitor();
   const { events } = useCalendarEvents();
   const image = (key, file) => getHero(key, `./assets/images/derived/${file}`).desktopImage;
@@ -25,7 +25,8 @@ function useSlides() {
   ];
   return [
     {
-      image: homeHero.poster,
+      image: "./assets/images/LPC-google-images/LPC photo 09.jpg",
+      focal: "center bottom",
       kicker: "Welcome",
       title: "Welcome to London Pentecostal Church.",
       text: "A multicultural church family growing in faith and doing life together. Wherever you are on your journey, you’re welcome here.",
@@ -176,7 +177,7 @@ export default function WelcomeTour({ onClose }) {
       </header>
       <div className="tour-stage" onPointerDown={(event) => !event.target.closest("button") && setHeld(true)}>
         <article aria-label={`${index + 1} of ${slides.length}`} aria-roledescription="slide" className="tour-slide" key={index}>
-          {slide.image && <img alt="" className="tour-slide__image" src={slide.image} />}
+          {slide.image && <img alt="" className="tour-slide__image" src={slide.image} style={{ objectPosition: slide.focal }} />}
           <div className="tour-slide__copy">
             <p>{slide.kicker}</p>
             <h2>{slide.title}</h2>
